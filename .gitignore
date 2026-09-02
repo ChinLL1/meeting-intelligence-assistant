@@ -15,7 +15,7 @@ htmlcov/
 
 # Environment and local settings
 .env
-.env.*
+# .env.*
 
 # IDE and OS files
 .vscode/
