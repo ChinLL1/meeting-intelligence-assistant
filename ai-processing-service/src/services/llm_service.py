@@ -12,9 +12,12 @@ client = OpenAI (
 )
 
 def generate_response(prompt: str) -> str:
+    model = os.getenv("LLM_MODEL")
+    if model is None:
+        raise ValueError("LLM_MODEL environment variable is not set")
 
     response = client.chat.completions.create(
-        model=os.getenv("LLM_MODEL"),
+        model=model,
         messages=[
             {
                 "role": "user",
@@ -24,4 +27,8 @@ def generate_response(prompt: str) -> str:
         temperature=0.2
     )
 
-    return response.choices[0].message.content
+    content = response.choices[0].message.content
+    if content is None:
+        raise ValueError("LLM response did not contain content")
+
+    return content

@@ -1,8 +1,9 @@
 from fastapi import APIRouter, HTTPException, status
 
-from src.schemas import SummaryRequest, SummaryResponse
-from src.services import generate_response, generate_summary
-
+# from src.schemas import SummaryRequest, SummaryResponse
+from src.schemas import *
+# from src.services import generate_response, generate_summary, extract_actionItem
+from src.services import *
 
 router = APIRouter(
     prefix="/processing",
@@ -17,8 +18,7 @@ def test_llm():
     return {"response": response}
 
 
-@router.post(
-    "/summarize",
+@router.post("/summarize",
     response_model=SummaryResponse,
     status_code=status.HTTP_200_OK,
     summary="Summarize a meeting transcript",
@@ -27,6 +27,7 @@ def summarize_transcript(payload: SummaryRequest) -> SummaryResponse:
     """Generate a concise summary from a meeting transcript."""
 
     transcript = payload.transcript.strip()
+
     if not transcript:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -42,3 +43,82 @@ def summarize_transcript(payload: SummaryRequest) -> SummaryResponse:
         ) from exc
 
     return SummaryResponse(summary=summary)
+
+@router.post ("/action-items", 
+              response_model= ActionItemResponse,
+              status_code=status.HTTP_200_OK)
+def extract_meeting_action_items(payload: ActionItemRequest) -> ActionItemResponse:
+    """Extract action items from a meeting transcript."""
+
+    transcript = payload.transcript.strip()
+    
+    if not transcript:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Transcript must contain non-whitespace characters.",
+        )
+
+    try:
+        action_items = extract_actionItem(transcript)
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The language model could not extract action items.",
+        ) from exc
+
+    return ActionItemResponse(action_items=action_items)
+
+@router.post("/decisions",
+             response_model=DecisionResponse,
+             status_code=status.HTTP_200_OK)
+def extract_meeting_decision(payload: DecisionRequest) -> DecisionResponse:
+    """Extract decisions from a meeting transcript."""
+
+    transcript = payload.transcript.strip()
+
+    if not transcript:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Transcript must contain non-whitespace characters.",
+        )
+
+    try:
+        decisions = extract_decision(transcript)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The language model could not extract decisions.",
+        ) from exc
+
+    return DecisionResponse(
+        decisions=decisions
+    )
+
+
+@router.post(
+    "/topics",
+    response_model=TopicResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Extract key discussion topics",
+)
+def extract_meeting_topics(payload: TopicRequest) -> TopicResponse:
+    """Extract the key discussion topics from a meeting transcript."""
+
+    transcript = payload.transcript.strip()
+
+    if not transcript:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Transcript must contain non-whitespace characters.",
+        )
+
+    try:
+        topics = extract_topics(transcript)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The language model could not extract discussion topics.",
+        ) from exc
+
+    return TopicResponse(topics=topics)
