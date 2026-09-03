@@ -122,3 +122,29 @@ def extract_meeting_topics(payload: TopicRequest) -> TopicResponse:
         ) from exc
 
     return TopicResponse(topics=topics)
+
+
+@router.post(
+    "/process",
+    response_model=ProcessResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Process a meeting transcript",
+)
+def process_meeting_transcript(payload: ProcessRequest) -> ProcessResponse:
+    """Return the combined summary, actions, decisions, and topics for a meeting."""
+
+    transcript = payload.transcript.strip()
+
+    if not transcript:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Transcript must contain non-whitespace characters.",
+        )
+
+    try:
+        return process_meeting(payload.meeting_id, transcript)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The language model could not fully process the meeting transcript.",
+        ) from exc

@@ -84,9 +84,7 @@ Return exactly this JSON shape:
     "decisions": [
         {{
             "decision": "...",
-            "evidence": [
-                "Speaker: exact supporting line from the transcript"
-            ]
+            
         }}
     ]
 }}
@@ -105,3 +103,8 @@ Meeting transcript:
         DecisionItem.model_validate(item)
         for item in data["decisions"]
     ]
+
+
+# "evidence": [
+#                 "Speaker: exact supporting line from the transcript"
+#             ]
