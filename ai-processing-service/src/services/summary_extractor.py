@@ -1,5 +1,52 @@
+import json
+
 from .llm_service import generate_response
 
+def _parse_summary(response: str) -> str:
+    """Guardrail between the LLM response and the summary API response.
+
+    Local models can return Markdown, explanatory text, malformed JSON, or
+    fields that do not match the summary API contract. This function cleans
+    and validates that output before it reaches the frontend.
+    """
+
+    # Remove surrounding whitespace that is not part of the JSON payload.
+    cleaned_response = response.strip()
+
+    # Guard against Markdown code fences despite the prompt requesting JSON only.
+    if cleaned_response.startswith("```"):
+        cleaned_response = cleaned_response.split("\n", maxsplit=1)[-1]
+
+        if cleaned_response.endswith("```"):
+            cleaned_response = cleaned_response[:-3]
+
+        cleaned_response = cleaned_response.strip()
+
+    # Keep the parser resilient if the model adds a short sentence
+    # before or after the JSON object.
+    json_start = cleaned_response.find("{")
+    json_end = cleaned_response.rfind("}")
+
+    if json_start == -1 or json_end == -1 or json_end < json_start:
+        raise ValueError(
+            "The language model did not return a JSON object."
+        )
+
+    # Convert the extracted JSON string into Python data.
+    # Invalid JSON raises an error instead of producing an unreliable response.
+    data = json.loads(
+        cleaned_response[json_start:json_end + 1]
+    )
+
+    raw_summary = data.get("summary")
+
+    # The summary API requires a non-empty string.
+    if not isinstance(raw_summary, str) or not raw_summary.strip():
+        raise ValueError(
+            "The language model response must contain a non-empty summary."
+        )
+
+    return raw_summary.strip()
 
 def generate_summary(transcript: str) -> str:
     """Generate a concise, factual narrative meeting summary."""
@@ -24,9 +71,17 @@ Rules:
 4. Mention a proposal only if the transcript shows that it was accepted.
 5. Do not return headings, Markdown, bullet points, or separate lists for
    decisions, action items, or topics; those are extracted by other endpoints.
-6. For a short transcript, write 2 to 4 sentences and aim for 50 to 80 words.
-   For a long transcript, stay concise and include only the highest-priority points.
-7. Return only the summary paragraph.
+6. For a short transcript with substantive discussion, write 2 to 4 sentences
+    and aim for 50 to 80 words. If there is no substantive discussion, return a
+    brief factual sentence instead of an empty summary.
+    For a long transcript, stay concise and include only the highest-priority points.
+7. Return JSON only—no Markdown, explanation, or code fence.
+
+Return exactly this JSON shape:
+
+{{
+    "summary": "..."
+}}
 
 Meeting transcript:
 ---
@@ -34,4 +89,14 @@ Meeting transcript:
 ---
 """
 
-    return generate_response(prompt)
+    # return generate_response(prompt)
+
+    try:
+        response = generate_response(prompt)
+        return _parse_summary(response)
+    except ValueError as exc:
+        print(f"Summary extraction warning: {type(exc).__name__}: {exc}")
+        return "The transcript did not contain enough substantive discussion to summarize."
+    except Exception as exc:
+        print(f"Summary extraction error: {type(exc).__name__}: {exc}")
+        raise

@@ -5,6 +5,8 @@ from src.schemas import *
 # from src.services import generate_response, generate_summary, extract_actionItem
 from src.services import *
 
+from src.controllers import process_meeting
+
 router = APIRouter(
     prefix="/processing",
     tags=["AI Processing"],
@@ -144,6 +146,8 @@ def process_meeting_transcript(payload: ProcessRequest) -> ProcessResponse:
     try:
         return process_meeting(payload.meeting_id, transcript)
     except Exception as exc:
+        print(f"Processing error: {type(exc).__name__}: {exc}")     # FOR TESTING PURPOSES: Print the actual error to the console for debugging.
+        
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The language model could not fully process the meeting transcript.",

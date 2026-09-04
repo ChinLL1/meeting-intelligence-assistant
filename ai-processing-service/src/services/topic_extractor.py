@@ -4,31 +4,46 @@ from .llm_service import generate_response
 
 
 def _parse_topics(response: str) -> list[str]:
-    """Guardrail between the LLM response and the topics API response."""
+    """Guardrail between the LLM response and the topics API response.
 
+    Local models can return Markdown, explanatory text, malformed JSON, or
+    fields that do not match the topics API contract. This function cleans
+    and validates that output before it reaches the frontend.
+    """
+
+    # Remove surrounding whitespace that is not part of the JSON payload.
     cleaned_response = response.strip()
 
-    # Remove Markdown code fences if a local model adds them around its JSON.
+    # Guard against Markdown code fences despite the prompt requesting JSON only.
     if cleaned_response.startswith("```"):
         cleaned_response = cleaned_response.split("\n", maxsplit=1)[-1]
         if cleaned_response.endswith("```"):
             cleaned_response = cleaned_response[:-3]
         cleaned_response = cleaned_response.strip()
 
-    # Extract the JSON object if the model adds explanatory text around it.
+    # Keep the parser resilient if the model adds a short sentence before/after JSON.
     json_start = cleaned_response.find("{")
     json_end = cleaned_response.rfind("}")
+
     if json_start == -1 or json_end == -1 or json_end < json_start:
+        # Do not let a non-JSON LLM response reach the API consumer.
         raise ValueError("The language model did not return a JSON object.")
 
-    data = json.loads(cleaned_response[json_start : json_end + 1])
+    # Convert the extracted JSON string into Python data.
+    # Invalid JSON raises an error instead of producing an unreliable API response.
+    data = json.loads(cleaned_response[json_start:json_end + 1])
+
     raw_topics = data.get("topics")
 
     if not isinstance(raw_topics, list):
+        # The endpoint contract requires a list, even when it is empty.
         raise ValueError("The language model response must contain a topics list.")
 
+    # Validate every topic before returning it to the frontend.
     if not all(isinstance(topic, str) and topic.strip() for topic in raw_topics):
-        raise ValueError("Every topic returned by the language model must be a non-empty string.")
+        raise ValueError(
+            "Every topic returned by the language model must be a non-empty string."
+        )
 
     return [topic.strip() for topic in raw_topics]
 
@@ -65,6 +80,12 @@ Meeting transcript:
 {transcript}
 ---
 """
-
-    response = generate_response(prompt)
-    return _parse_topics(response)
+    try:
+        response = generate_response(prompt)
+        return _parse_topics(response)
+    except ValueError as exc:
+        print(f"Topic extraction warning: {type(exc).__name__}: {exc}")
+        return []
+    except Exception as exc:
+        print(f"Topic extraction error: {type(exc).__name__}: {exc}")
+        raise

@@ -95,14 +95,22 @@ Meeting transcript:
 ---
 """
 
-    response = generate_response(prompt)
-    # return _parse_decisions(response)
-    data = json.loads(response)
+    # data = json.loads(response)
 
-    return [
-        DecisionItem.model_validate(item)
-        for item in data["decisions"]
-    ]
+    # return [
+    #     DecisionItem.model_validate(item)
+    #     for item in data["decisions"]
+    # ]
+
+    try:
+        response = generate_response(prompt)
+        return _parse_decisions(response)
+    except ValueError as exc:
+        print(f"Decision extraction warning: {type(exc).__name__}: {exc}")
+        return []
+    except Exception as exc:
+        print(f"Decision extraction error: {type(exc).__name__}: {exc}")
+        raise
 
 
 # "evidence": [
