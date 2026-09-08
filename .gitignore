@@ -22,3 +22,9 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# CLL's test notebooks xd
+knowledge-assistant-service/**/testing.ipynb
+
+# QMSum data
+knowledge-assistant-service/eval/*.json
