@@ -1,18 +1,22 @@
 """Loader for the QMSum meeting benchmark.
 
 Since we were not given meeting transcript data to work with, 
-QMSum gives us human-annotated meeting transcripts. Each specific query carries
-`relevant_text_span` — the turn numbers that actually answer it. Those spans are our
-retrieval ground truth: they let us measure a retriever instead of guessing at it.
+QMSum gives us human-annotated meeting transcripts. 
 
 Source: https://github.com/Yale-LILY/QMSum (MIT licence). 
 """
 
 import json
 import re
+import urllib.request
+from pathlib import Path
 
-# regex later used to remove tags like {vocalsound}, {disfmarker} etc 
+# regex later used to remove tags like {vocalsound}, {disfmarker} etc
 TAG_PATTERN = re.compile(r"\{[^}]+\}")
+
+TREE_URL = "https://api.github.com/repos/Yale-LILY/QMSum/git/trees/main?recursive=1"
+RAW_URL = "https://raw.githubusercontent.com/Yale-LILY/QMSum/main/{path}"
+DATA_DIR = Path(__file__).parent / "data"
 
 
 def clean_text(text: str) -> str:
@@ -89,3 +93,45 @@ def load_meeting(path) -> dict:
     """
     with open(path, "r", encoding="utf-8") as f:
         return parse_meeting(path.stem, json.load(f))
+
+
+def download_split(split: str = "test", data_dir: Path = DATA_DIR) -> list[Path]:
+    '''create intermediate folders. 
+    also handles cases where requested folders already exist.
+    '''
+    out_dir = data_dir / split
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    with urllib.request.urlopen(TREE_URL) as response:
+        tree = json.load(response)
+
+    prefix = f"data/ALL/{split}/"
+    remote_paths = [
+        entry["path"]
+        for entry in tree["tree"]
+        if entry["type"] == "blob"
+        and entry["path"].startswith(prefix)
+        and entry["path"].endswith(".json")
+    ]
+    if not remote_paths:
+        raise ValueError(f"No files found for split {split!r}")
+
+    for remote_path in remote_paths:
+        destination = out_dir / Path(remote_path).name
+        if destination.exists():
+            continue
+        with urllib.request.urlopen(RAW_URL.format(path=remote_path)) as response:
+            destination.write_bytes(response.read())
+
+    return sorted(out_dir.glob("*.json"))
+
+
+def load_split(split: str = "test", data_dir: Path = DATA_DIR) -> list[dict]:
+    '''try to located requested folder, 
+    if empty, call download_split() and load them into a list.
+    '''
+    paths = sorted((data_dir / split).glob("*.json"))
+    if not paths:
+        paths = download_split(split, data_dir)
+
+    return [load_meeting(path) for path in paths]

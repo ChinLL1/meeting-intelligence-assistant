@@ -27,4 +27,4 @@ Thumbs.db
 knowledge-assistant-service/**/testing.ipynb
 
 # QMSum data
-knowledge-assistant-service/eval/*.json
+knowledge-assistant-service/eval/data/
