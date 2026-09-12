@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from google import genai
 
 
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 # client = OpenAI (
 #     base_url =os.getenv("LLM_BASE_URL"), 
