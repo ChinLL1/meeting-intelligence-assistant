@@ -96,8 +96,8 @@ def load_meeting(path) -> dict:
 
 
 def download_split(split: str = "test", data_dir: Path = DATA_DIR) -> list[Path]:
-    '''create intermediate folders. 
-    also handles cases where requested folders already exist.
+    '''fetches files from internet to disk,  
+    skips those requested folders that already exist on disk.
     '''
     out_dir = data_dir / split
     out_dir.mkdir(parents=True, exist_ok=True)
