@@ -73,25 +73,32 @@ class BM25Retriever:
         Returns a list of the top k chunks, by score. But chunks with score of 0 are dropped
         so  might return fewer than k chunks.
         """
+        scores = self.score_chunks(question)
+        ranked = sorted(
+            (i for i, score in enumerate(scores) if score > 0),
+            key=scores.__getitem__,
+            reverse=True,
+        )
+        return [self.chunks[i] for i in ranked[:k]]
+
+    def score_chunks(self, question: str) -> list[float]:
+        """Returns one score per chunk, in chunk order.
+        """
         terms = tokenize(question)
 
-        scored = []
+        scores = []
         for i, term_count in enumerate(self.term_counts):
             length_norm = K1 * (
                 1 - B + B * (self.lengths[i] / self.avg_length if self.avg_length else 0)
             )
-            score = sum(
+            scores.append(sum(
                 self.idf.get(term, 0.0)
                 * (term_count[term] * (K1 + 1))
                 / (term_count[term] + length_norm)
                 for term in terms
                 if term in term_count
-            )
-            if score > 0:
-                scored.append((score, i))
-
-        scored.sort(key=lambda pair: pair[0], reverse=True)
-        return [self.chunks[i] for _, i in scored[:k]]
+            ))
+        return scores
 
 
 def retrieved_turns(chunks: list[dict]) -> set[int]:

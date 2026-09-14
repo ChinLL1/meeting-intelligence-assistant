@@ -300,10 +300,17 @@ class DenseRetriever:
         if not self.chunks or k <= 0:
             return []
 
-        question_vec = self._embed_question(question)
-        scores = [sum(q * c for q, c in zip(question_vec, vec)) for vec in self.vectors]
+        scores = self.score_chunks(question)
         best = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)[:k]
         return [self.chunks[i] for i in best]
+
+    def score_chunks(self, question: str) -> list[float]:
+        """returns one score per chunk, in chunk order.
+        """
+        if not self.chunks:
+            return []
+        question_vec = self._embed_question(question)
+        return [sum(q * c for q, c in zip(question_vec, vec)) for vec in self.vectors]
 
 
 class _FakeEmbedder:
