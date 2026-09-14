@@ -1,0 +1,19 @@
+# Knowledge Assistant Service dependencies.
+# Install from the repo root:
+#   pip install -r knowledge-assistant-service/requirements.txt
+#
+# GPU (recommended for BGE-M3): install the CUDA build of torch FIRST, otherwise
+# pip pulls the CPU-only build from PyPI. For CUDA 13.0 on Windows / Python 3.13:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu130
+
+# web service
+fastapi>=0.141.1
+uvicorn>=0.35.0
+
+# embeddings: local BGE-M3 (primary)
+torch>=2.9.1
+sentence-transformers>=6.0.1
+
+# embeddings: Gemini (comparison arm) + .env loading
+google-genai>=2.22.0
+python-dotenv>=1.1.1
