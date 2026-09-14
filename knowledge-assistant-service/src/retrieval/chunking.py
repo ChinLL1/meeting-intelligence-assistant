@@ -59,6 +59,16 @@ def chunk_turns(turns: list[dict], max_words: int = 250) -> list[dict]:
     return chunks
 
 
+def retrieved_turns(chunks: list[dict]) -> set[int]:
+    """convert chunks back into turn numbers for metrics.py to evaluate against answer key
+    """
+    return {
+        turn
+        for chunk in chunks
+        for turn in range(chunk["turn_start"], chunk["turn_end"] + 1)
+    }
+
+
 def _make_turns(word_counts: list[int]) -> list[dict]:
     return [
         {"index": i, "speaker": f"S{i % 3}", "content": " ".join(["word"] * n)}

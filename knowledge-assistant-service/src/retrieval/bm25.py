@@ -99,13 +99,3 @@ class BM25Retriever:
                 if term in term_count
             ))
         return scores
-
-
-def retrieved_turns(chunks: list[dict]) -> set[int]:
-    """convert chunks back into turn numbers for metrics.py to evaluate against answer key
-    """
-    return {
-        turn
-        for chunk in chunks
-        for turn in range(chunk["turn_start"], chunk["turn_end"] + 1)
-    }

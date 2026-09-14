@@ -6,17 +6,20 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
+EVAL_DIR = Path(__file__).resolve().parent
+SERVICE_DIR = EVAL_DIR.parent
+sys.path.insert(0, str(EVAL_DIR))      # qmsum, metrics
+sys.path.insert(0, str(SERVICE_DIR))   # src.retrieval
 
 import qmsum
-from baseline import BM25Retriever, retrieved_turns
-from chunking import chunk_turns
 from metrics import aggregate, format_report, score_one
+from src.retrieval.bm25 import BM25Retriever
+from src.retrieval.chunking import chunk_turns, retrieved_turns
 
 
 def make_retriever_factory(name: str, meetings: list[dict], max_words: int, embedder_name: str,
                            fusion: str = "rrf", dense_weight: float = 0.5, rrf_k: int = 60):
-    """Returns a 'recipe' that helps build a fresh retriever for each meeting, 
+    """Returns a 'recipe' that helps build a fresh retriever for each meeting,
     useful since each meeting needs its own retriever.
     """
     if name == "bm25":
@@ -24,7 +27,7 @@ def make_retriever_factory(name: str, meetings: list[dict], max_words: int, embe
     if name not in ("dense", "hybrid"):
         raise ValueError(f"unknown retriever {name!r}")
 
-    from dense import DenseRetriever, make_embedder
+    from src.retrieval.dense import DenseRetriever, make_embedder
 
     embedder = make_embedder(embedder_name, verbose=True)
     embedder.embed(
@@ -39,7 +42,7 @@ def make_retriever_factory(name: str, meetings: list[dict], max_words: int, embe
     if name == "dense":
         return lambda chunks: DenseRetriever(chunks, embedder)
 
-    from hybrid import HybridRetriever
+    from src.retrieval.hybrid import HybridRetriever
 
     return lambda chunks: HybridRetriever(
         chunks, embedder, fusion=fusion, dense_weight=dense_weight, rrf_k=rrf_k

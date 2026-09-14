@@ -5,8 +5,8 @@ Chunks that are found by both retriever will naturally have higher contributions
 pooled score.
 """
 
-from baseline import BM25Retriever
-from dense import DenseRetriever
+from .bm25 import BM25Retriever
+from .dense import DenseRetriever
 
 
 def _check_lists(score_lists: list[list[float]], weights: list[float]) -> int:
@@ -111,7 +111,7 @@ def _close(got: list[float], want: list[float], label: str) -> None:
 def self_check() -> None:
     """mock dataset for testing purposes.
     """
-    from dense import _FakeEmbedder
+    from .dense import _FakeEmbedder
 
     bm25 = [3.0, 0.0, 1.0]
     dense = [0.2, 0.9, 0.5]

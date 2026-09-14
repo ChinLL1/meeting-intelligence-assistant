@@ -14,8 +14,9 @@ from array import array
 from collections import deque
 from pathlib import Path
 
-CACHE_PATH = Path(__file__).parent / "data" / "embeddings.sqlite"
-ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
+# evaluation cache stays in eval/data (gitignored); the running service will store vectors in pgvector
+CACHE_PATH = Path(__file__).resolve().parents[2] / "eval" / "data" / "embeddings.sqlite"
+ENV_PATH = Path(__file__).resolve().parents[3] / ".env"
 
 BGE_MODEL = "BAAI/bge-m3"
 BGE_DIMENSIONS = 1024
