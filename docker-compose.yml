@@ -1,0 +1,21 @@
+services:
+  kas-db:
+    image: pgvector/pgvector:0.8.6-pg17
+    container_name: kas-postgres
+    environment:
+      POSTGRES_USER: kas
+      POSTGRES_PASSWORD: ${KAS_DB_PASSWORD:-kas_dev_password}
+      POSTGRES_DB: kas
+    ports:
+      - "5432:5432"
+    volumes:
+      - kas_pgdata:/var/lib/postgresql/data
+      - ./knowledge-assistant-service/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kas -d kas"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  kas_pgdata:
