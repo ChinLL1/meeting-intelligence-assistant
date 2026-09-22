@@ -78,7 +78,9 @@ def health(session: Annotated[Session, Depends(get_session)]):
 
 @app.post("/index", response_model=IndexResponse)
 def index(
-    meeting_id: Annotated[str, Form(min_length=1, max_length=64)],
+    # letters, digits, - and _ only: covers UUIDs and numeric ids, and keeps every id
+    # usable in the DELETE /meetings/{meeting_id} path ("team/42" would not be)
+    meeting_id: Annotated[str, Form(pattern=r"^[A-Za-z0-9_-]{1,64}$")],
     file: Annotated[UploadFile, File()],
     session: Annotated[Session, Depends(get_session)],
     embedder: Annotated[BGEEmbedder, Depends(get_embedder)],

@@ -120,6 +120,13 @@ def test_missing_meeting_id_is_rejected(client):
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("bad_id", ["team/42", "", "a" * 65, "has space", "ünïcode"])
+def test_meeting_id_outside_the_allowed_characters_is_rejected(client, bad_id):
+    # "team/42" used to index fine and then 404 on DELETE, leaving an orphan meeting
+    assert upload(client, bad_id).status_code == 422
+    assert count(Meeting, bad_id) == 0
+
+
 def test_delete_removes_turns_and_chunks(client, meeting_id):
     assert upload(client, meeting_id).status_code == 200
 
