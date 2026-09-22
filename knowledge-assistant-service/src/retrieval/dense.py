@@ -46,18 +46,21 @@ class _CachedEmbedder:
     read/write onto database.
     """
 
-    def __init__(self, model: str, dimensions: int, cache_path: Path, verbose: bool) -> None:
+    def __init__(self, model: str, dimensions: int, cache_path: Path | None, verbose: bool) -> None:
         # Opens sqlite db file "eval/data/embeddings.sqlite", where the vectors are saved.
+        # cache_path=None turns caching off: the service stores its vectors in pgvector instead.
         self.model = model
         self.dimensions = dimensions
         self.verbose = verbose
         self.calls = 0
 
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(cache_path)
-        self._db.execute(
-            "CREATE TABLE IF NOT EXISTS vectors (key TEXT PRIMARY KEY, vector BLOB NOT NULL)"
-        )
+        self._db = None
+        if cache_path is not None:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            self._db = sqlite3.connect(cache_path)
+            self._db.execute(
+                "CREATE TABLE IF NOT EXISTS vectors (key TEXT PRIMARY KEY, vector BLOB NOT NULL)"
+            )
 
     def embed(self, texts: list[str], task_type: str) -> list[list[float]]:
         """looks up which text already have vectors saved,
@@ -123,6 +126,8 @@ class _CachedEmbedder:
         """read vectors from the database.
         """
         found = {}
+        if self._db is None:
+            return found
         unique = list(dict.fromkeys(keys))
         for start in range(0, len(unique), 900):
             part = unique[start : start + 900]
@@ -137,6 +142,8 @@ class _CachedEmbedder:
     def _store(self, keys: list[str], vectors: list[list[float]]) -> None:
         """store vectors to the database.
         """
+        if self._db is None:
+            return
         self._db.executemany(
             "INSERT OR REPLACE INTO vectors (key, vector) VALUES (?, ?)",
             [(key, array("f", vec).tobytes()) for key, vec in zip(keys, vectors)],
@@ -150,7 +157,7 @@ class BGEEmbedder(_CachedEmbedder):
     """
 
     def __init__(self, model: str = BGE_MODEL, batch_size: int = 16,
-                 cache_path: Path = CACHE_PATH, verbose: bool = False) -> None:
+                 cache_path: Path | None = CACHE_PATH, verbose: bool = False) -> None:
         """loads BGE-M3 embedder using cuda if available else cpu.
         """
         import torch

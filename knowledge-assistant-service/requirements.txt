@@ -1,0 +1,30 @@
+# Knowledge Assistant Service dependencies.
+# Install from the repo root:
+#   pip install -r knowledge-assistant-service/requirements.txt
+#
+# GPU (recommended for BGE-M3): install the CUDA build of torch FIRST, otherwise
+# pip pulls the CPU-only build from PyPI. For CUDA 13.0 on Windows / Python 3.13:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu130
+
+# web service (python-multipart: file uploads to /index)
+fastapi>=0.141.1
+uvicorn>=0.35.0
+python-multipart>=0.0.32
+
+# database: Postgres + pgvector through SQLAlchemy, schema changes through Alembic
+sqlalchemy>=2.0.54
+psycopg[binary]>=3.3.6
+pgvector>=0.5.0
+alembic>=1.20.0
+
+# tests (httpx2 is what FastAPI's TestClient uses)
+pytest>=9.1.1
+httpx2>=2.13.0
+
+# embeddings: local BGE-M3 (primary)
+torch>=2.9.1
+sentence-transformers>=6.0.1
+
+# embeddings: Gemini (comparison arm) + .env loading
+google-genai>=2.22.0
+python-dotenv>=1.1.1
