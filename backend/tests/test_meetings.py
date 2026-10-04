@@ -1,0 +1,195 @@
+"""Upload, the processing workflow, ownership, reprocessing and deletion."""
+
+from pathlib import Path
+
+from sqlalchemy import func, select, update
+
+from src import models
+from src.config import settings
+from src.db import SessionLocal
+from src.processing import fail_interrupted
+
+from .conftest import VTT, UpstreamError, register, upload
+
+
+def stored_files() -> list[Path]:
+    return [p for p in Path(settings.storage_dir).rglob("*") if p.is_file()]
+
+
+def count(model) -> int:
+    with SessionLocal() as session:
+        return session.scalar(select(func.count()).select_from(model))
+
+
+def test_upload_returns_processing_then_becomes_ready(client, auth, kas, ai):
+    response = upload(client, auth, title="  Weekly sync ")
+    assert response.status_code == 202, response.text
+    created = response.json()
+    assert created["status"] == "processing"
+    assert created["stage"] == "uploading"
+    assert created["title"] == "Weekly sync"
+    assert created["transcript"] == [] and created["summary"] == ""
+
+    # TestClient runs the background workflow before returning, so it is finished here
+    meeting = client.get(f"/api/meetings/{created['id']}", headers=auth).json()
+    assert meeting["status"] == "ready"
+    assert meeting["stage"] == "complete"
+    assert meeting["failureReason"] is None
+    assert meeting["fileName"] == "sync.vtt"
+    assert meeting["summary"] == "The team picked a sensor supplier."
+    assert meeting["topics"] == ["Sensor supplier"]
+    assert meeting["actionItems"] == [
+        {"person": "Bob", "task": "Email the second firm", "deadline": "Friday"},
+        {"person": None, "task": "Review the budget", "deadline": None},
+    ]
+    assert meeting["decisions"] == [{"decision": "Go with the second firm."}]
+    assert [(t["index"], t["speaker"]) for t in meeting["transcript"]] == [(0, "Alice"), (1, "Bob")]
+    assert (meeting["transcript"][1]["start"], meeting["transcript"][1]["end"]) == (3.0, 125.0)
+    assert meeting["durationMinutes"] == 2
+    assert meeting["participantCount"] == 2
+    assert meeting["insightCounts"] == {"actionItems": 2, "decisions": 1}
+    assert meeting["date"].endswith(("Z", "+00:00"))
+
+    # the services were given the stored file and a speaker-labelled transcript
+    assert kas.indexed == {int(created["id"]): VTT}
+    assert ai.transcripts == [
+        "Alice: We need to decide on the sensor supplier.\n"
+        "Bob: Then we go with the second firm. I will email them by Friday."
+    ]
+
+
+def test_list_is_newest_first_and_has_no_heavy_fields(client, auth):
+    first = upload(client, auth, title="First").json()["id"]
+    second = upload(client, auth, title="Second").json()["id"]
+
+    listing = client.get("/api/meetings", headers=auth).json()
+    assert [m["id"] for m in listing] == [second, first]
+    assert listing[0]["insightCounts"] == {"actionItems": 2, "decisions": 1}
+    assert "transcript" not in listing[0] and "summary" not in listing[0]
+
+
+def test_upload_validation(client, auth):
+    assert upload(client, auth, filename="notes.pdf").status_code == 415
+    assert upload(client, auth, filename="noextension").status_code == 415
+    assert upload(client, auth, data=b"  \n").status_code == 422
+    assert upload(client, auth, title="   ").status_code == 422
+    too_big = b"WEBVTT" + b"x" * settings.max_upload_bytes
+    assert upload(client, auth, data=too_big).status_code == 413
+    assert count(models.Meeting) == 0
+    assert stored_files() == []
+
+
+def test_uploaded_filename_never_becomes_a_path(client, auth):
+    response = upload(client, auth, filename="../../evil.vtt")
+    assert response.status_code == 202
+    assert response.json()["fileName"] == "evil.vtt"
+    assert all(Path(settings.storage_dir).resolve() in p.resolve().parents for p in stored_files())
+
+
+def test_unreadable_transcript_fails_with_the_parser_message(client, auth):
+    meeting_id = upload(client, auth, data=b"not a vtt file").json()["id"]
+    meeting = client.get(f"/api/meetings/{meeting_id}", headers=auth).json()
+    assert meeting["status"] == "failed"
+    assert meeting["stage"] == "indexing"
+    assert meeting["failureReason"] == "The transcript could not be read: no speech found in transcript"
+    assert meeting["insightCounts"] is None
+
+
+def test_ai_failure_keeps_the_transcript_and_can_be_retried(client, auth, ai):
+    ai.error = UpstreamError("AI Processing Service", "timed out")
+    meeting_id = upload(client, auth).json()["id"]
+    meeting = client.get(f"/api/meetings/{meeting_id}", headers=auth).json()
+    assert meeting["status"] == "failed"
+    assert meeting["stage"] == "analysing"
+    assert meeting["failureReason"] == "AI Processing Service failed: timed out"
+    assert len(meeting["transcript"]) == 2
+
+    ai.error = None
+    retried = client.post(f"/api/meetings/{meeting_id}/reprocess", headers=auth)
+    assert retried.status_code == 202
+    assert retried.json()["status"] == "processing"
+    assert retried.json()["failureReason"] is None
+
+    meeting = client.get(f"/api/meetings/{meeting_id}", headers=auth).json()
+    assert meeting["status"] == "ready"
+    assert len(meeting["transcript"]) == 2 and len(meeting["actionItems"]) == 2
+    assert count(models.TranscriptTurn) == 2 and count(models.ActionItem) == 2
+
+
+def test_malformed_ai_response_fails_cleanly(client, auth, ai):
+    ai.process = lambda meeting_id, transcript: {"summary": "ok", "topics": []}
+    meeting_id = upload(client, auth).json()["id"]
+    meeting = client.get(f"/api/meetings/{meeting_id}", headers=auth).json()
+    assert meeting["status"] == "failed"
+    assert meeting["failureReason"] == "AI Processing Service failed: returned a malformed analysis"
+
+
+def test_reprocess_is_refused_while_processing(client, auth, meeting_id):
+    with SessionLocal() as session:
+        session.execute(update(models.Meeting).values(status=models.PROCESSING))
+        session.commit()
+    assert client.post(f"/api/meetings/{meeting_id}/reprocess", headers=auth).status_code == 409
+    assert client.delete(f"/api/meetings/{meeting_id}", headers=auth).status_code == 409
+
+
+def test_interrupted_meetings_are_failed_on_startup(client, auth, meeting_id):
+    with SessionLocal() as session:
+        session.execute(update(models.Meeting).values(status=models.PROCESSING))
+        session.commit()
+        assert fail_interrupted(session) == 1
+    meeting = client.get(f"/api/meetings/{meeting_id}", headers=auth).json()
+    assert meeting["status"] == "failed"
+    assert "interrupted" in meeting["failureReason"]
+
+
+def test_other_users_cannot_see_or_touch_a_meeting(client, auth, meeting_id):
+    client.cookies.clear()
+    mallory = register(client, email="mallory@example.com", name="Mallory")
+
+    assert client.get("/api/meetings", headers=mallory).json() == []
+    for method, path in [("GET", ""), ("DELETE", ""), ("POST", "/reprocess"),
+                         ("GET", "/file"), ("GET", "/chat")]:
+        response = client.request(method, f"/api/meetings/{meeting_id}{path}", headers=mallory)
+        assert response.status_code == 404, (method, path)
+    response = client.post(f"/api/meetings/{meeting_id}/chat", headers=mallory, json={"message": "hi"})
+    assert response.status_code == 404
+    assert client.get(f"/api/meetings/{meeting_id}", headers=auth).status_code == 200
+
+
+def test_download_returns_the_original_file(client, auth, meeting_id):
+    response = client.get(f"/api/meetings/{meeting_id}/file", headers=auth)
+    assert response.status_code == 200
+    assert response.content == VTT
+    assert response.headers["content-disposition"] == 'attachment; filename="sync.vtt"'
+
+
+def test_delete_removes_rows_file_and_index(client, auth, meeting_id, kas):
+    client.post(f"/api/meetings/{meeting_id}/chat", headers=auth, json={"message": "Who won?"})
+    assert kas.indexed and stored_files()
+
+    assert client.delete(f"/api/meetings/{meeting_id}", headers=auth).status_code == 204
+    assert client.get(f"/api/meetings/{meeting_id}", headers=auth).status_code == 404
+    assert kas.indexed == {}
+    assert stored_files() == []
+    for model in (models.Meeting, models.TranscriptTurn, models.MeetingAnalysis,
+                  models.ActionItem, models.Decision, models.ChatMessage):
+        assert count(model) == 0, model
+
+
+def test_delete_keeps_everything_when_the_index_cannot_be_removed(client, auth, meeting_id, kas):
+    kas.error = UpstreamError("Knowledge Assistant Service", "unreachable (ConnectError)")
+    response = client.delete(f"/api/meetings/{meeting_id}", headers=auth)
+    assert response.status_code == 502
+    assert "Knowledge Assistant Service" in response.json()["detail"]
+    assert count(models.Meeting) == 1 and stored_files()
+
+
+def test_health_reports_each_dependency(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "degraded",
+        "services": {"database": "up", "ai_processing_service": "down",
+                     "knowledge_assistant_service": "up"},
+    }
+    assert client.get("/").json() == {"message": "Backend is running"}
