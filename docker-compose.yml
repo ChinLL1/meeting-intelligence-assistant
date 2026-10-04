@@ -1,4 +1,22 @@
 services:
+  backend-db:
+    image: postgres:17
+    container_name: backend-postgres
+    environment:
+      POSTGRES_USER: backend
+      POSTGRES_PASSWORD: ${BACKEND_DB_PASSWORD:-backend_dev_password}
+      POSTGRES_DB: backend
+    ports:
+      # 5432 on the host is taken by kas-db
+      - "5433:5432"
+    volumes:
+      - backend_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U backend -d backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   kas-db:
     image: pgvector/pgvector:0.8.6-pg17
     container_name: kas-postgres
@@ -18,4 +36,5 @@ services:
       retries: 10
 
 volumes:
+  backend_pgdata:
   kas_pgdata:
