@@ -1,0 +1,24 @@
+# Backend API dependencies.
+# Install from the repo root:
+#   pip install -r backend/requirements.txt
+
+# web service (python-multipart: transcript uploads)
+fastapi>=0.141.1
+uvicorn>=0.35.0
+python-multipart>=0.0.32
+
+# database: Postgres through SQLAlchemy, schema changes through Alembic
+sqlalchemy>=2.0.54
+psycopg[binary]>=3.3.6
+alembic>=1.20.0
+
+# auth (access tokens) and .env loading
+PyJWT>=2.10.0
+python-dotenv>=1.1.1
+
+# calls to the AI Processing and Knowledge Assistant services;
+# also what FastAPI's TestClient uses
+httpx2>=2.13.0
+
+# tests
+pytest>=9.1.1
