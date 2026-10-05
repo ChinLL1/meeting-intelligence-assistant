@@ -17,5 +17,36 @@ services:
       timeout: 3s
       retries: 10
 
+  kas:
+    build: ./knowledge-assistant-service
+    container_name: kas-service
+    # run a tiny init process as the container's first process. Without it uvicorn is
+    # process 1, which Linux treats specially, and "docker compose stop" hangs until
+    # Docker gives up and kills it (exit code 137, which looks like running out of memory)
+    init: true
+    environment:
+      # inside Compose the database is reached by its service name; localhost would be
+      # this container itself
+      KAS_DATABASE_URL: postgresql+psycopg://kas:${KAS_DB_PASSWORD:-kas_dev_password}@kas-db:5432/kas
+      # taken from the repo-root .env. Without it /ask answers 503; uploads still work
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    ports:
+      - "8002:8002"
+    volumes:
+      # the downloaded BGE-M3 model, kept between restarts and rebuilds
+      - kas_models:/models
+    depends_on:
+      kas-db:
+        condition: service_healthy
+    healthcheck:
+      # the image has python but no curl
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # the first start downloads the 2.3 GB model before the service can answer
+      start_period: 900s
+
 volumes:
   kas_pgdata:
+  kas_models:

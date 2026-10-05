@@ -73,7 +73,7 @@ def main() -> int:
     """COMMAND LINE ARGUMENTS:
     --split: default="val",
     --retriever: bm25, dense or hybrid, default="bm25"
-    --embedder: bge-m3 or gemini (dense and hybrid only), default="bge-m3"
+    --embedder: bge-m3, gemini, openai-large or openai-small (dense and hybrid only), default="bge-m3"
     --fusion: rrf or weighted (hybrid only), default="rrf"
     --dense-weight: share given to dense in fusion, 0.5 = equal, default=0.5
     --rrf-k: the constant in 1/(rrf_k + rank), default=60
@@ -83,7 +83,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Score a retriever on QMSum.")
     parser.add_argument("--split", default="val", choices=["val", "test", "train"])
     parser.add_argument("--retriever", default="bm25", choices=["bm25", "dense", "hybrid"])
-    parser.add_argument("--embedder", default="bge-m3", choices=["bge-m3", "gemini"])
+    parser.add_argument("--embedder", default="bge-m3", choices=["bge-m3", "gemini", "openai-large", "openai-small"])
     parser.add_argument("--fusion", default="rrf", choices=["rrf", "weighted"])
     parser.add_argument("--dense-weight", type=float, default=0.5)
     parser.add_argument("--rrf-k", type=int, default=60)

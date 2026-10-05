@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from src.db import SessionLocal
 from src.main import app, get_embedder
 from src.models import Chunk, Meeting, Turn
+from src.parsing.docx import _docx
 from src.retrieval.dense import BGE_DIMENSIONS
 
 VTT = b"""WEBVTT
@@ -135,3 +136,27 @@ def test_delete_removes_turns_and_chunks(client, meeting_id):
     assert count(Turn, meeting_id) == 0
     assert count(Chunk, meeting_id) == 0
     assert client.delete(f"/meetings/{meeting_id}").status_code == 404
+
+
+@pytest.mark.parametrize("filename, data", [
+    ("otter.txt", b"Alice  0:05\nWe need a supplier.\n\nBob  0:09\nThe second firm.\n"),
+    ("teams.docx", _docx("Alice   0:05\nWe need a supplier.", "Bob   0:09\nThe second firm.")),
+])
+def test_txt_and_docx_uploads_are_indexed_like_vtt(client, meeting_id, filename, data):
+    response = upload(client, meeting_id, data=data, filename=filename)
+    assert response.status_code == 200, response.text
+    body = response.json()
+
+    assert body["format"] == filename.rsplit(".", 1)[1]
+    assert body["speakers_detected"] is True
+    assert [(t["index"], t["speaker"], t["content"], t["start"]) for t in body["turns"]] == [
+        (0, "Alice", "We need a supplier.", 5.0), (1, "Bob", "The second firm.", 9.0)]
+    assert count(Turn, meeting_id) == 2
+    assert count(Chunk, meeting_id) == 1
+
+
+def test_file_named_docx_that_is_not_a_word_document_is_rejected(client, meeting_id):
+    response = upload(client, meeting_id, data=b"**Meeting transcript**", filename="meeting.docx")
+    assert response.status_code == 422
+    assert response.json()["detail"] == "not a valid .docx file"
+    assert count(Meeting, meeting_id) == 0

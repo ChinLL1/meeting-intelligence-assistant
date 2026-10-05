@@ -1,0 +1,5 @@
+# Everything in this folder is sent to Docker before a build starts (the "build context"),
+# whether or not the Dockerfile copies it. These are large or useless inside the image.
+eval/data/
+**/__pycache__/
+.pytest_cache/

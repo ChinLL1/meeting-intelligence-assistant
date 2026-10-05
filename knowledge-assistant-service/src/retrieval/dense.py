@@ -30,6 +30,11 @@ TOKENS_PER_WORD = 1.25
 WINDOW_SECONDS = 60
 SERVER_ERRORS = {500, 502, 503, 504}
 
+# OpenAI's two embedding models and the vector length each returns
+OPENAI_MODELS = {"openai-large": ("text-embedding-3-large", 3072),
+                 "openai-small": ("text-embedding-3-small", 1536)}
+OPENAI_BATCH_SIZE = 64
+
 
 def normalize(vector: list[float]) -> list[float]:
     """euclidean length used for normalisation of values in input vector. Outputs 
@@ -272,6 +277,38 @@ class GeminiEmbedder(_CachedEmbedder):
         raise RuntimeError("unreachable")
 
 
+class OpenAIEmbedder(_CachedEmbedder):
+    """Paid embeddings from OpenAI, as a comparison arm against the free local BGE-M3.
+
+    Not used by the service. tokens_used counts what was actually sent (cached texts cost
+    nothing), so a run can report what it cost.
+    """
+
+    def __init__(self, name: str = "openai-large", cache_path: Path = CACHE_PATH,
+                 verbose: bool = False) -> None:
+        """Reads OPENAI_API_KEY from the environment or the repo-root .env."""
+        from dotenv import load_dotenv
+        from openai import OpenAI
+
+        model, dimensions = OPENAI_MODELS[name]
+        super().__init__(model, dimensions, cache_path, verbose)
+        load_dotenv(ENV_PATH)
+        self._client = OpenAI()
+        self.tokens_used = 0
+
+    def _batches(self, items: list[tuple[str, str]]):
+        """Overrides the parent's batches of 256: a request has a token limit too."""
+        for start in range(0, len(items), OPENAI_BATCH_SIZE):
+            yield items[start : start + OPENAI_BATCH_SIZE]
+
+    def _encode(self, texts: list[str], task_type: str) -> list[list[float]]:
+        """One request per batch. task_type is ignored: OpenAI embeds questions and
+        passages the same way."""
+        result = self._client.embeddings.create(model=self.model, input=texts)
+        self.tokens_used += result.usage.total_tokens
+        return [item.embedding for item in result.data]
+
+
 def make_embedder(name: str, verbose: bool = False) -> _CachedEmbedder:
     """CLI argument decides which is called and initialised.
     """
@@ -279,6 +316,8 @@ def make_embedder(name: str, verbose: bool = False) -> _CachedEmbedder:
         return BGEEmbedder(verbose=verbose)
     if name == "gemini":
         return GeminiEmbedder(verbose=verbose)
+    if name in OPENAI_MODELS:
+        return OpenAIEmbedder(name, verbose=verbose)
     raise ValueError(f"unknown embedder {name!r}")
 
 
