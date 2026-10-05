@@ -19,10 +19,15 @@ from .bm25 import BM25Retriever
 from .dense import BGE_DIMENSIONS
 from .hybrid import reciprocal_rank_fusion
 
-# settings tuned on the QMSum val split (findings.md): 5 chunks per question, and the
-# fusion with the highest hit rate there. DENSE_WEIGHT is dense's share of the fusion;
-# 1.3 / 2.3 makes a dense rank count 1.3 times as much as a BM25 rank.
-TOP_K = 5
+# How many chunks the model is shown. A meeting with this many chunks or fewer is shown
+# whole; a longer one gets its best 25. The number comes from meeting length, not from a
+# guess: real transcripts make 0.71 chunks a minute (seven exports, 440 minutes), so 25
+# chunks is about 35 minutes of talk, which is the median length of a real meeting. With
+# 5 chunks 21% of QMSum val answers were judged wrong, with 20 or more 16%, and from 20
+# chunks up the whole transcript no longer does measurably better (findings.md, 10 and 11).
+TOP_K = 25
+# The fusion with the highest hit rate on QMSum val. DENSE_WEIGHT is dense's share of the
+# fusion; 1.3 / 2.3 makes a dense rank count 1.3 times as much as a BM25 rank.
 RRF_K = 60
 DENSE_WEIGHT = 1.3 / 2.3
 

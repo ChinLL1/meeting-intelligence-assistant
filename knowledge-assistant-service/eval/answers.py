@@ -1,15 +1,15 @@
 """Answer a set of questions with the service's own pipeline and save the answers, so that
 judge.py can score them.
 
-    python eval/answers.py --name mini-top5  --generator openai:gpt-5.4-mini --context top5
+    python eval/answers.py --name mini-top25 --generator openai:gpt-5.4-mini --context top25
     python eval/answers.py --name mini-full  --generator openai:gpt-5.4-mini --context full
     python eval/answers.py --name kestrel-gemini --generator gemini:gemini-3.8-flash \
         --transcript path/to/kestrel-sync.docx --questions path/to/questions.json
 
 --context decides what the model is shown:
-    top5, top10, top20   the best 5, 10 or 20 chunks from the hybrid retriever (top5 is
-                         the service)
-    full          the whole transcript, with no retrieval at all
+    top5 .. top25   the best 5, 10, 20 or 25 chunks from the hybrid retriever (top25 is
+                    what the service does)
+    full            the whole transcript, with no retrieval at all
 
 Retrieval is the evaluated HybridRetriever with the service's settings, the prompt and the
 citation rules are the service's own (src/answering.py), so only the HTTP and database
@@ -42,7 +42,7 @@ from src.retrieval.hybrid import HybridRetriever
 from src.retrieval.search import DENSE_WEIGHT, RRF_K
 
 ANSWERS_DIR = EVAL_DIR / "data" / "answers"
-CONTEXTS = {"top5": 5, "top10": 10, "top20": 20, "full": None}
+CONTEXTS = {"top5": 5, "top10": 10, "top20": 20, "top25": 25, "full": None}
 
 
 def make_generator(spec: str):
@@ -101,7 +101,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Answer evaluation questions with the service pipeline.")
     parser.add_argument("--name", required=True, help="output file name, without .jsonl")
     parser.add_argument("--generator", required=True, help="openai:<model> or gemini:<model>")
-    parser.add_argument("--context", default="top5", choices=list(CONTEXTS))
+    parser.add_argument("--context", default="top25", choices=list(CONTEXTS))
     parser.add_argument("--retriever", default="hybrid", choices=["hybrid", "dense"],
                         help="hybrid is what the service does")
     parser.add_argument("--embedder", default="bge-m3", choices=["bge-m3", "openai-large", "openai-small"])
