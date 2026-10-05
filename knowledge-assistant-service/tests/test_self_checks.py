@@ -9,10 +9,14 @@ import pytest
 
 MODULES = [
     "src.parsing.vtt",
+    "src.parsing.txt",
+    "src.parsing.docx",
     "src.parsing.transcript",
     "src.retrieval.chunking",
     "src.retrieval.dense",
     "src.retrieval.hybrid",
+    "src.generation.prompt",
+    "src.generation.citations",
     "eval.metrics",
 ]
 

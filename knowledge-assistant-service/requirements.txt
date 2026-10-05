@@ -25,6 +25,9 @@ httpx2>=2.13.0
 torch>=2.9.1
 sentence-transformers>=6.0.1
 
-# embeddings: Gemini (comparison arm) + .env loading
+# Gemini: answers for /ask, embeddings as a comparison arm; .env loading for its key
 google-genai>=2.22.0
 python-dotenv>=1.1.1
+
+# OpenAI: evaluation only (comparison embeddings, a second generator, the judge)
+openai>=3.24.0

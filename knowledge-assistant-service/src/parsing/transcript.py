@@ -5,12 +5,51 @@ Every parser returns turns shaped {index, speaker, content, start, end}, so noth
 this point needs to know which format was uploaded.
 """
 
+import re
 from pathlib import Path
 
+from .docx import _docx, parse_docx
+from .txt import parse_txt
 from .vtt import UNKNOWN, parse_vtt
 
 # kept equal to chunk_turns' max_words, so one turn always fits in one chunk
 MAX_TURN_WORDS = 250
+# where a long turn may be cut: after a full stop, ! or ? that is followed by a space
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def _split_long_turns(turns: list[dict], max_words: int = MAX_TURN_WORDS) -> list[dict]:
+    """Cut a turn longer than max_words into several turns, at sentence ends.
+
+    Otter and Teams .docx write a whole monologue under one speaker line (890 words in one
+    real Teams export), which would be one oversized chunk and one very coarse citation.
+    Sentences are packed greedily up to max_words. Only the first piece keeps the start
+    time and only the last keeps the end time, because the times in between are unknown.
+    A turn with no sentence breaks cannot be cut and is kept whole.
+    """
+    result = []
+    for turn in turns:
+        if len(turn["content"].split()) <= max_words:
+            result.append(turn)
+            continue
+
+        pieces, current = [], ""
+        for sentence in SENTENCE_END.split(turn["content"]):
+            if current and len(current.split()) + len(sentence.split()) > max_words:
+                pieces.append(current)
+                current = sentence
+            else:
+                current = f"{current} {sentence}".strip()
+        pieces.append(current)
+
+        for i, piece in enumerate(pieces):
+            result.append({
+                **turn,
+                "content": piece,
+                "start": turn["start"] if i == 0 else None,
+                "end": turn["end"] if i == len(pieces) - 1 else None,
+            })
+    return result
 
 
 def _merge_speaker_runs(turns: list[dict], max_words: int = MAX_TURN_WORDS) -> list[dict]:
@@ -43,6 +82,9 @@ def _decode(data: bytes) -> str:
 
 PARSERS = {
     ".vtt": lambda data: parse_vtt(_decode(data)),
+    ".txt": lambda data: parse_txt(_decode(data)),
+    # a .docx is a zip archive, not text, so its parser takes the raw bytes
+    ".docx": parse_docx,
 }
 
 
@@ -53,7 +95,8 @@ def parse_transcript(filename: str, data: bytes) -> dict:
 
     Output format:
         {format, turns, speakers_detected}
-    Consecutive turns from one speaker are merged first (see _merge_speaker_runs).
+    Overlong turns are cut at sentence ends first (see _split_long_turns), then
+    consecutive turns from one speaker are merged (see _merge_speaker_runs).
     Raises ValueError for an unsupported file type, non-UTF-8 text, or no speech.
     """
     suffix = Path(filename).suffix.lower()
@@ -65,7 +108,7 @@ def parse_transcript(filename: str, data: bytes) -> dict:
     turns = parser(data)
     if not turns:
         raise ValueError("no speech found in transcript")
-    turns = _merge_speaker_runs(turns)
+    turns = _merge_speaker_runs(_split_long_turns(turns))
 
     return {
         "format": suffix[1:],
@@ -110,12 +153,38 @@ def self_check() -> None:
     turns = parse_transcript("m.vtt", _vtt(("A", "x"), ("A", " ".join(["w"] * 300))))["turns"]
     assert [len(t["content"].split()) for t in turns] == [1, 300], turns
 
+    # .txt and .docx go to their own parsers and come back in the same shape
+    result = parse_transcript("otter.txt", b"Alice  0:05\nHello there.\n\nBob  0:09\nHi.\n")
+    assert result["format"] == "txt" and result["speakers_detected"] is True, result
+    assert [(t["index"], t["speaker"], t["content"], t["start"], t["end"]) for t in result["turns"]] == [
+        (0, "Alice", "Hello there.", 5.0, 9.0), (1, "Bob", "Hi.", 9.0, None)], result
+    result = parse_transcript("Teams.DOCX", _docx("Alice   0:05\nHello there.", "Bob   0:09\nHi."))
+    assert result["format"] == "docx", result
+    assert [(t["speaker"], t["content"]) for t in result["turns"]] == [
+        ("Alice", "Hello there."), ("Bob", "Hi.")], result
+
+    # a monologue under one speaker line is cut at sentence ends so no turn passes the cap;
+    # only the first piece keeps the start time and only the last keeps the end time
+    sentence = " ".join(["word"] * 59) + " end."
+    monologue = f"Alice  1:00\n{' '.join([sentence] * 10)}\n\nBob  9:00\nThanks.\n".encode()
+    turns = parse_transcript("talk.txt", monologue)["turns"]
+    assert [(t["speaker"], len(t["content"].split())) for t in turns] == [
+        ("Alice", 240), ("Alice", 240), ("Alice", 120), ("Bob", 1)], turns
+    assert [(t["start"], t["end"]) for t in turns] == [
+        (60.0, None), (None, None), (None, 540.0), (540.0, None)], turns
+    assert all(t["content"].endswith(".") for t in turns), "pieces should end at a sentence"
+    assert [t["index"] for t in turns] == [0, 1, 2, 3], turns
+
     # unsupported type, non-UTF-8 bytes, and a transcript with no speech are rejected
     for filename, data, expected in [
         ("notes.pdf", b"%PDF", "unsupported file type .pdf"),
         ("noextension", b"", "unsupported file type (none)"),
         ("meeting.vtt", b"WEBVTT\n\n\xff\xfe", "not UTF-8"),
         ("meeting.vtt", b"WEBVTT\n\n", "no speech"),
+        ("meeting.txt", b"\xff\xfe", "not UTF-8"),
+        ("meeting.txt", b"Transcribed by https://otter.ai\n", "no speech"),
+        ("meeting.docx", b"this is not a zip archive", "not a valid .docx"),
+        ("meeting.docx", _docx("", "   "), "no speech"),
     ]:
         try:
             parse_transcript(filename, data)
