@@ -48,13 +48,7 @@ def _parse_topics(response: str) -> list[str]:
     return [topic.strip() for topic in raw_topics]
 
 
-def extract_topics(transcript: str) -> list[str]:
-    """Extract the main discussion themes from a meeting transcript."""
-
-    prompt = f"""
-You are a meeting intelligence assistant.
-
-Analyze ONLY the meeting transcript below. Extract the key topics that were
+TOPIC_RULES = """Analyze ONLY the meeting transcript below. Extract the key topics that were
 meaningfully discussed. A topic is a recurring theme, problem, plan, feature,
 or area of work—not every individual sentence.
 
@@ -65,14 +59,25 @@ Rules:
 4. Include a decision or action item only when its underlying subject was discussed.
 5. Exclude greetings, attendance, simple acknowledgements, and meeting closing remarks.
 6. Do not invent topics.
-7. Return JSON only—no Markdown, explanation, or code fence.
+7. Return JSON only—no Markdown, explanation, or code fence."""
+
+TOPIC_JSON = """"topics": [
+        "..."
+    ]"""
+
+
+def extract_topics(transcript: str) -> list[str]:
+    """Extract the main discussion themes from a meeting transcript."""
+
+    prompt = f"""
+You are a meeting intelligence assistant.
+
+{TOPIC_RULES}
 
 Return exactly this JSON shape:
 
 {{
-    "topics": [
-        "..."
-    ]
+    {TOPIC_JSON}
 }}
 
 Meeting transcript:

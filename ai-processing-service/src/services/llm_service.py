@@ -3,6 +3,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 # from openai import OpenAI
+from google.genai import types
 from google import genai
 
 
@@ -18,6 +19,7 @@ client = genai.Client(
 
 def generate_response(prompt: str) -> str:
     model = os.getenv("GEMINI_MODEL")
+    # model = os.getenv("LLM_MODEL")
     if model is None:
         raise ValueError("GEMINI_MODEL environment variable is not set")
 
@@ -33,8 +35,12 @@ def generate_response(prompt: str) -> str:
     # )
     response = client.models.generate_content(
     model=model,
-    contents=prompt
-    )
+    contents=prompt,
+    config=types.GenerateContentConfig(
+        temperature=0.2,
+        response_mime_type="application/json",   # forces pure JSON output
+    ),
+)
 
     # content = response.choices[0].message.content
     content = response.text

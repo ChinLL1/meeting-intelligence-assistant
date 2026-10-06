@@ -26,7 +26,7 @@ The tests cover:
 These are integration tests that test the actual FastAPI endpoint and
 AI processing workflow.
 
-They test the AI Processing Service with Qwen3 and do NOT test individual
+They test the AI Processing Service with Qwen3/Gemini and do NOT test individual
 guardrail functions in isolation.
 """
 

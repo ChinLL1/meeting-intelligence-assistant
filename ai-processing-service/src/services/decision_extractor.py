@@ -43,50 +43,49 @@ def _parse_decisions(response: str) -> list[DecisionItem]:
     return [DecisionItem.model_validate(item) for item in raw_decisions]
 
 
-def extract_decision(transcript: str) -> list[DecisionItem]:
-    prompt = f"""
-You are a meeting intelligence assistant.
-
-Analyze ONLY the information provided in the meeting transcript.
+DECISION_RULES = """Analyze ONLY the information provided in the meeting transcript.
 
 Extract decisions expressed in formal, informal, and conversational transcripts.
 
 A decision is present only when the transcript shows a concluded choice,
 approval, or agreement. Recognize these patterns:
 - A labelled decision, resolution, or conclusion (for example, "Decision:").
-- Clear decision language: "we decided", "the team agreed", "approved",
-  "selected", "chose", "confirmed", "finalized", or "resolved".
-- A proposal followed by acceptance or consensus (for example, "Let's use A";
-  later, "Agreed, we will use A").
-- A meeting lead closing a choice with unambiguous final language (for example,
-  "Okay, we will proceed with option A").
+- Clear decision language: "we decided", "the team agreed", "approved", "selected", "chose", "confirmed", "finalized", or "resolved".
+- A proposal followed by acceptance or consensus (for example, "Let's use A"; later, "Agreed, we will use A").
+- A meeting lead closing a choice with unambiguous final language (for example, "Okay, we will proceed with option A").
 
 Do NOT extract:
 - Questions, proposals, or possibilities without a later acceptance.
 - Individual intentions or assignments (for example, "Ben will send the report").
 - Progress updates, facts, or discussion topics.
-- Aspirational wording such as "we should" or "let's aim" unless the transcript
-  also clearly confirms that it was accepted as the plan.
+- Aspirational wording such as "we should" or "let's aim" unless the transcript also clearly confirms that it was accepted as the plan.
 
 Rules:
 1. Use only facts from the transcript; never invent a decision, owner, or date.
 2. Write each decision as one concise, standalone statement.
-3. For every decision, include one or two evidence lines copied verbatim from
-   the transcript. Evidence must directly show the decision or the agreement;
+3. For every decision, include one or two evidence lines copied verbatim from the transcript. Evidence must directly show the decision or the agreement;
    do not paraphrase it and do not add text that is absent from the transcript.
-4. Merge duplicate mentions of the same decision into one item.
+4. Merge duplicate mentions of the same decision into one item. A proposal and its later acceptance are ONE decision, not two. Never list the same choice twice in different words.
 5. Return an empty list when no decision is clearly supported.
-6. Return JSON only—no Markdown, explanation, or code fence.
+6. Return JSON only—no Markdown, explanation, or code fence."""
+
+DECISION_JSON = """"decisions": [
+        {
+            "decision": "..."
+        }
+    ]"""
+
+
+def extract_decision(transcript: str) -> list[DecisionItem]:
+    prompt = f"""
+You are a meeting intelligence assistant.
+
+{DECISION_RULES}
 
 Return exactly this JSON shape:
 
 {{
-    "decisions": [
-        {{
-            "decision": "...",
-            
-        }}
-    ]
+    {DECISION_JSON}
 }}
 
 Meeting transcript:
@@ -94,13 +93,6 @@ Meeting transcript:
 {transcript}
 ---
 """
-
-    # data = json.loads(response)
-
-    # return [
-    #     DecisionItem.model_validate(item)
-    #     for item in data["decisions"]
-    # ]
 
     try:
         response = generate_response(prompt)
@@ -111,8 +103,3 @@ Meeting transcript:
     except Exception as exc:
         print(f"Decision extraction error: {type(exc).__name__}: {exc}")
         raise
-
-
-# "evidence": [
-#                 "Speaker: exact supporting line from the transcript"
-#             ]

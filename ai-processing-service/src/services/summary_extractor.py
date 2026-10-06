@@ -48,13 +48,7 @@ def _parse_summary(response: str) -> str:
 
     return raw_summary.strip()
 
-def generate_summary(transcript: str) -> str:
-    """Generate a concise, factual narrative meeting summary."""
-
-    prompt = f"""
-You are a meeting intelligence assistant.
-
-Write one concise, factual paragraph that helps someone understand the meeting
+SUMMARY_RULES = """Write one concise, factual paragraph that helps someone understand the meeting
 without reading the full transcript.
 
 Include only the most important information:
@@ -65,22 +59,29 @@ Include only the most important information:
 
 Rules:
 1. Use only facts explicitly present in the transcript.
-2. Do not infer status or sentiment. For example, do not say a project is
-   "on track", "successful", or "ready" unless the transcript says so.
+2. Do not infer status or sentiment. For example, do not say a project is "on track", "successful", or "ready" unless the transcript says so.
 3. Do not invent facts, people, dates, owners, deadlines, or outcomes.
 4. Mention a proposal only if the transcript shows that it was accepted.
-5. Do not return headings, Markdown, bullet points, or separate lists for
-   decisions, action items, or topics; those are extracted by other endpoints.
-6. For a short transcript with substantive discussion, write 2 to 4 sentences
-    and aim for 50 to 80 words. If there is no substantive discussion, return a
-    brief factual sentence instead of an empty summary.
-    For a long transcript, stay concise and include only the highest-priority points.
-7. Return JSON only—no Markdown, explanation, or code fence.
+5. Do not use headings, Markdown, or bullet points, and do not add separate lists of decisions, action items, or topics inside the summary.
+6. For a short transcript with substantive discussion, write 2 to 4 sentences and aim for 50 to 80 words. If there is no substantive discussion, return a brief factual sentence instead of an empty summary.
+   For a long transcript, stay concise and include only the highest-priority points.
+7. Return JSON only—no Markdown, explanation, or code fence."""
+
+SUMMARY_JSON = '"summary": "..."'
+
+
+def generate_summary(transcript: str) -> str:
+    """Generate a concise, factual narrative meeting summary."""
+
+    prompt = f"""
+You are a meeting intelligence assistant.
+
+{SUMMARY_RULES}
 
 Return exactly this JSON shape:
 
 {{
-    "summary": "..."
+    {SUMMARY_JSON}
 }}
 
 Meeting transcript:
@@ -88,8 +89,6 @@ Meeting transcript:
 {transcript}
 ---
 """
-
-    # return generate_response(prompt)
 
     try:
         response = generate_response(prompt)
