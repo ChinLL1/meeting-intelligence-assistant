@@ -8,6 +8,12 @@ export type MeetingId = string & { readonly [meetingIdBrand]: 'MeetingId' };
 export const asMeetingId = (value: string): MeetingId => value as MeetingId;
 
 export type MeetingStatus = 'processing' | 'ready' | 'failed';
+export type ProcessingStage = 'uploading' | 'indexing' | 'analysing' | 'complete';
+
+export interface InsightCounts {
+  actionItems: number;
+  decisions: number;
+}
 
 /** Confirmed AI Processing Service action-item shape. */
 export interface ActionItem {
@@ -35,14 +41,11 @@ export interface MeetingListItem {
   title: string;
   date: string;
   status: MeetingStatus;
+  stage: ProcessingStage;
   durationMinutes: number | null;
   participantCount: number | null;
-  failureReason?: string;
-  /** Derived by the frontend service adapter; not a confirmed backend list contract. */
-  insightCounts?: {
-    actionItems: number;
-    decisions: number;
-  };
+  failureReason: string | null;
+  insightCounts: InsightCounts | null;
 }
 
 export interface Meeting extends MeetingListItem {
@@ -60,8 +63,6 @@ export interface CreateMeetingInput {
   title: string;
   file: File;
 }
-
-export type ProcessingStage = 'uploading' | 'indexing' | 'analysing' | 'complete';
 
 export interface UploadProgress {
   stage: ProcessingStage;

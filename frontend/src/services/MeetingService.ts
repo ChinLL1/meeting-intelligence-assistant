@@ -9,14 +9,31 @@ import type {
 
 export type UploadProgressListener = (progress: UploadProgress) => void;
 
-/** Stable UI boundary. A future HttpMeetingService will implement this interface. */
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
+
+export interface DownloadedMeetingFile {
+  blob: Blob;
+  fileName: string;
+}
+
+/** Stable UI boundary shared by the mock and real HTTP adapters. */
 export interface MeetingService {
-  listMeetings(): Promise<MeetingListItem[]>;
-  getMeeting(id: MeetingId): Promise<Meeting | null>;
+  listMeetings(options?: RequestOptions): Promise<MeetingListItem[]>;
+  getMeeting(id: MeetingId, options?: RequestOptions): Promise<Meeting | null>;
   createMeeting(
     input: CreateMeetingInput,
     onProgress?: UploadProgressListener,
+    options?: RequestOptions,
   ): Promise<Meeting>;
-  getChatHistory(meetingId: MeetingId): Promise<ChatMessage[]>;
-  sendChatMessage(meetingId: MeetingId, message: string): Promise<ChatMessage>;
+  reprocessMeeting(id: MeetingId, options?: RequestOptions): Promise<Meeting>;
+  deleteMeeting(id: MeetingId, options?: RequestOptions): Promise<void>;
+  downloadMeetingFile(id: MeetingId, options?: RequestOptions): Promise<DownloadedMeetingFile>;
+  getChatHistory(meetingId: MeetingId, options?: RequestOptions): Promise<ChatMessage[]>;
+  sendChatMessage(
+    meetingId: MeetingId,
+    message: string,
+    options?: RequestOptions,
+  ): Promise<ChatMessage>;
 }

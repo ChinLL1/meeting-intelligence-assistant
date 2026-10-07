@@ -13,7 +13,13 @@ import type { MeetingListItem } from '../../domain/meeting';
 import { formatMeetingDate } from '../../utils/format';
 import { StatusBadge } from '../ui/StatusBadge';
 
-export function MeetingCard({ meeting }: { meeting: MeetingListItem }) {
+interface MeetingCardProps {
+  meeting: MeetingListItem;
+  isRetrying?: boolean;
+  onRetry: (meeting: MeetingListItem) => void;
+}
+
+export function MeetingCard({ meeting, isRetrying, onRetry }: MeetingCardProps) {
   return (
     <article className="meeting-card">
       <div className="meeting-card__top">
@@ -36,12 +42,15 @@ export function MeetingCard({ meeting }: { meeting: MeetingListItem }) {
         {meeting.status === 'failed' && meeting.failureReason ? (
           <p className="meeting-card__failure">{meeting.failureReason}</p>
         ) : null}
+        {meeting.status === 'processing' ? (
+          <p className="meeting-card__stage">Current stage: {meeting.stage}</p>
+        ) : null}
       </div>
       {meeting.status === 'failed' ? (
         <div className="meeting-card__actions">
-          <Link className="button button--primary button--full" to={`/meetings/new?replace=${meeting.id}`}>
-            <RefreshCw size={15} aria-hidden="true" /> Replace transcript
-          </Link>
+          <button className="button button--primary button--full" disabled={isRetrying} onClick={() => onRetry(meeting)} type="button">
+            <RefreshCw className={isRetrying ? 'spin' : ''} size={15} aria-hidden="true" /> {isRetrying ? 'Retrying…' : 'Retry processing'}
+          </button>
           <Link className="meeting-card__text-link" to={`/meetings/${meeting.id}`}>
             View failure details <ArrowUpRight size={14} aria-hidden="true" />
           </Link>

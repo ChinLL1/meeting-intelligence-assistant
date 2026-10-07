@@ -1,4 +1,4 @@
-import type { ChatMessage } from '../domain/chat';
+import type { ChatMessage, MockSourceReference } from '../domain/chat';
 import { asMeetingId, type Meeting } from '../domain/meeting';
 
 export const MOCK_MEETINGS: Meeting[] = [
@@ -7,8 +7,11 @@ export const MOCK_MEETINGS: Meeting[] = [
     title: 'Product Sprint Planning',
     date: '2026-09-22T10:00:00+08:00',
     status: 'ready',
+    stage: 'complete',
     durationMinutes: 42,
     participantCount: 4,
+    failureReason: null,
+    insightCounts: { actionItems: 3, decisions: 2 },
     fileName: 'sprint-planning.vtt',
     summary:
       'The team reviewed the dashboard milestone and agreed to prioritise transcript search before the next demonstration. Maya will finalise the upload experience, while Daniel will prepare integration test transcripts by Friday. The team will use the revised API response format for the upcoming sprint.',
@@ -86,10 +89,9 @@ export const MOCK_MEETINGS: Meeting[] = [
       },
     ],
     mockSourceMappings: {
-      contract: 'provisional-frontend-mock',
       actionItems: {
         0: {
-          contract: 'provisional-frontend',
+          sourceKind: 'mock-provisional',
           id: 'mock-action-upload',
           meetingId: asMeetingId('sprint-planning-24'),
           turnStart: 3,
@@ -98,7 +100,7 @@ export const MOCK_MEETINGS: Meeting[] = [
           excerpt: 'I will finalise the upload experience by Thursday…',
         },
         1: {
-          contract: 'provisional-frontend',
+          sourceKind: 'mock-provisional',
           id: 'mock-action-tests',
           meetingId: asMeetingId('sprint-planning-24'),
           turnStart: 4,
@@ -107,7 +109,7 @@ export const MOCK_MEETINGS: Meeting[] = [
           excerpt: 'I will prepare the integration test transcripts by Friday…',
         },
         2: {
-          contract: 'provisional-frontend',
+          sourceKind: 'mock-provisional',
           id: 'mock-action-accessibility',
           meetingId: asMeetingId('sprint-planning-24'),
           turnStart: 6,
@@ -118,7 +120,7 @@ export const MOCK_MEETINGS: Meeting[] = [
       },
       decisions: {
         0: {
-          contract: 'provisional-frontend',
+          sourceKind: 'mock-provisional',
           id: 'mock-decision-search',
           meetingId: asMeetingId('sprint-planning-24'),
           turnStart: 1,
@@ -127,7 +129,7 @@ export const MOCK_MEETINGS: Meeting[] = [
           excerpt: 'We will prioritise transcript search…',
         },
         1: {
-          contract: 'provisional-frontend',
+          sourceKind: 'mock-provisional',
           id: 'mock-decision-api',
           meetingId: asMeetingId('sprint-planning-24'),
           turnStart: 5,
@@ -143,8 +145,11 @@ export const MOCK_MEETINGS: Meeting[] = [
     title: 'Weekly Research Sync',
     date: '2026-09-24T14:30:00+08:00',
     status: 'processing',
+    stage: 'indexing',
     durationMinutes: 28,
     participantCount: 5,
+    failureReason: null,
+    insightCounts: null,
     fileName: 'research-sync.vtt',
     summary: '',
     topics: [],
@@ -157,10 +162,12 @@ export const MOCK_MEETINGS: Meeting[] = [
     title: 'Architecture Review',
     date: '2026-09-20T09:00:00+08:00',
     status: 'failed',
+    stage: 'indexing',
     durationMinutes: null,
     participantCount: null,
     fileName: 'architecture-review.vtt',
     failureReason: 'The uploaded transcript did not contain readable speech cues.',
+    insightCounts: null,
     summary: '',
     topics: [],
     actionItems: [],
@@ -177,12 +184,14 @@ export const MOCK_CHAT_HISTORY: Record<string, ChatMessage[]> = {
       content:
         'I can help you explore this meeting. Ask about decisions, assigned work, or a specific part of the discussion.',
       createdAt: '2026-09-22T10:45:00+08:00',
+      sources: null,
     },
     {
       id: 'chat-user-1',
       role: 'user',
       content: 'What did the team decide to prioritise?',
       createdAt: '2026-09-22T10:46:00+08:00',
+      sources: null,
     },
     {
       id: 'chat-assistant-1',
@@ -192,14 +201,14 @@ export const MOCK_CHAT_HISTORY: Record<string, ChatMessage[]> = {
       createdAt: '2026-09-22T10:46:04+08:00',
       sources: [
         {
-          contract: 'provisional-frontend',
+          sourceKind: 'mock-provisional',
           id: 'source-priority',
           meetingId: asMeetingId('sprint-planning-24'),
           turnStart: 1,
           turnEnd: 2,
           label: 'Turns 2–3',
           excerpt: 'We will prioritise transcript search, then connect the supporting references…',
-        },
+        } as MockSourceReference,
       ],
     },
   ],

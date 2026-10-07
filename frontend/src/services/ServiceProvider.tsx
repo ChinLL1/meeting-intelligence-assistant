@@ -1,15 +1,14 @@
 import { createContext, type PropsWithChildren, useContext } from 'react';
 import type { MeetingService } from './MeetingService';
-import { MockMeetingService } from './MockMeetingService';
+import { meetingService as runtimeMeetingService } from './runtime';
 
-const defaultService = new MockMeetingService();
 const MeetingServiceContext = createContext<MeetingService | null>(null);
 
 interface ServiceProviderProps extends PropsWithChildren {
   meetingService?: MeetingService;
 }
 
-export function ServiceProvider({ children, meetingService = defaultService }: ServiceProviderProps) {
+export function ServiceProvider({ children, meetingService = runtimeMeetingService }: ServiceProviderProps) {
   return (
     <MeetingServiceContext.Provider value={meetingService}>
       {children}

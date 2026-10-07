@@ -8,9 +8,12 @@ interface SourceReferencesProps {
 
 export function SourceReferences({ sources, onSourceSelect }: SourceReferencesProps) {
   if (!sources.length) return null;
+  const containsProvisionalSource = sources.some((source) => (
+    'sourceKind' in source && source.sourceKind === 'mock-provisional'
+  ));
   return (
     <div className="sources">
-      <p><BookOpenText size={14} /> Supporting sources <span>Provisional</span></p>
+      <p><BookOpenText size={14} /> Supporting sources {containsProvisionalSource ? <span>Provisional</span> : null}</p>
       {sources.map((source) => (
         <a
           className="source-card"

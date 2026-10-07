@@ -8,12 +8,12 @@ const stages: Array<{ id: ProcessingStage; label: string }> = [
   { id: 'complete', label: 'Meeting ready' },
 ];
 
-export function ProcessingTimeline({ state }: { state: UploadProgress }) {
+export function ProcessingTimeline({ state, isMock }: { state: UploadProgress; isMock: boolean }) {
   const activeIndex = stages.findIndex((stage) => stage.id === state.stage);
   return (
     <section className="processing-card" aria-live="polite">
       <div className="processing-card__top">
-        <div><p className="eyebrow">Mock processing</p><h2>{state.message}</h2></div>
+        <div><p className="eyebrow">{isMock ? 'Mock processing' : 'Processing meeting'}</p><h2>{state.message}</h2></div>
         <strong>{state.progress}%</strong>
       </div>
       <div className="progress-track"><span style={{ width: `${state.progress}%` }} /></div>
@@ -29,7 +29,7 @@ export function ProcessingTimeline({ state }: { state: UploadProgress }) {
           );
         })}
       </ol>
-      <p>You can keep this page open while the mocked workflow completes.</p>
+      <p>You can keep this page open while the {isMock ? 'mocked ' : ''}workflow completes.</p>
     </section>
   );
 }

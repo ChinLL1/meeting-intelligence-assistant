@@ -3,6 +3,8 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import type { ChatMessage, SourceReference } from '../../domain/chat';
 import type { MeetingId } from '../../domain/meeting';
 import { useMeetingService } from '../../services/ServiceProvider';
+import { ApiError, isAbortError } from '../../services/ApiError';
+import { useAuth } from '../../auth/AuthProvider';
 import { formatMessageTime } from '../../utils/format';
 import { SourceReferences } from './SourceReferences';
 
@@ -13,6 +15,7 @@ interface ChatPanelProps {
 
 export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
   const meetingService = useMeetingService();
+  const { isMockMode } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -22,12 +25,16 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setIsLoading(true);
-    meetingService.getChatHistory(meetingId)
+    setError(null);
+    meetingService.getChatHistory(meetingId, { signal: controller.signal })
       .then((history) => active && setMessages(history))
-      .catch(() => active && setError('Chat history could not be loaded.'))
+      .catch((loadError) => {
+        if (active && !isAbortError(loadError)) setError('Chat history could not be loaded.');
+      })
       .finally(() => active && setIsLoading(false));
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [meetingId, meetingService]);
 
   useEffect(() => {
@@ -44,6 +51,7 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
       role: 'user',
       content,
       createdAt: new Date().toISOString(),
+      sources: null,
     };
     setMessages((current) => [...current, userMessage]);
     setInput('');
@@ -54,7 +62,14 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
       const response = await meetingService.sendChatMessage(meetingId, content);
       setMessages((current) => [...current, response]);
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : 'The assistant could not respond.');
+      setMessages((current) => current.filter((message) => message.id !== userMessage.id));
+      if (sendError instanceof ApiError && sendError.status === 409) {
+        setError('This meeting is not ready for questions yet.');
+      } else if (sendError instanceof ApiError && sendError.status === 502) {
+        setError('The meeting assistant is temporarily unavailable. Your question was not saved; please try again.');
+      } else {
+        setError(sendError instanceof Error ? sendError.message : 'The assistant could not respond.');
+      }
     } finally {
       setIsSending(false);
     }
@@ -65,7 +80,7 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
       <div className="chat-panel__header">
         <span className="section-heading__icon section-heading__icon--purple"><MessageCircle size={18} /></span>
         <div><p className="eyebrow">Ask this meeting</p><h2>Meeting assistant</h2></div>
-        <span className="mock-label">Mock</span>
+        {isMockMode ? <span className="mock-label">Mock</span> : null}
       </div>
 
       <div className="chat-messages" aria-live="polite">
@@ -108,6 +123,7 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
               event.currentTarget.form?.requestSubmit();
             }
           }}
+          maxLength={2000}
           placeholder="Ask about decisions, tasks, or discussion…"
           rows={2}
           value={input}

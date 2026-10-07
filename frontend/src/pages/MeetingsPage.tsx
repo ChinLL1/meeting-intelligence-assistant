@@ -3,8 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MeetingCard } from '../components/meeting/MeetingCard';
 import { PageState } from '../components/ui/PageState';
-import type { MeetingListItem } from '../domain/meeting';
+import type { MeetingId, MeetingListItem } from '../domain/meeting';
 import { useMeetingService } from '../services/ServiceProvider';
+import { environment } from '../config/environment';
+import { isAbortError } from '../services/ApiError';
 
 export function MeetingsPage() {
   const meetingService = useMeetingService();
@@ -13,17 +15,51 @@ export function MeetingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loadKey, setLoadKey] = useState(0);
+  const [retryingId, setRetryingId] = useState<MeetingId | null>(null);
 
   useEffect(() => {
     let active = true;
+    let timer: number | null = null;
+    const controller = new AbortController();
     setIsLoading(true);
     setError(null);
-    meetingService.listMeetings()
-      .then((items) => active && setMeetings(items))
-      .catch(() => active && setError('Meetings could not be loaded. Please try again.'))
-      .finally(() => active && setIsLoading(false));
-    return () => { active = false; };
+    const load = async () => {
+      try {
+        const items = await meetingService.listMeetings({ signal: controller.signal });
+        if (!active) return;
+        setMeetings(items);
+        setError(null);
+        setIsLoading(false);
+        if (items.some((meeting) => meeting.status === 'processing')) {
+          timer = window.setTimeout(load, environment.pollingIntervalMs);
+        }
+      } catch (loadError) {
+        if (active && !isAbortError(loadError)) {
+          setError('Meetings could not be loaded. Please try again.');
+          setIsLoading(false);
+        }
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+      controller.abort();
+      if (timer !== null) window.clearTimeout(timer);
+    };
   }, [meetingService, loadKey]);
+
+  const retryMeeting = async (meeting: MeetingListItem) => {
+    setRetryingId(meeting.id);
+    setError(null);
+    try {
+      await meetingService.reprocessMeeting(meeting.id);
+      setLoadKey((key) => key + 1);
+    } catch (retryError) {
+      setError(retryError instanceof Error ? retryError.message : 'Processing could not be restarted.');
+    } finally {
+      setRetryingId(null);
+    }
+  };
 
   const filteredMeetings = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -83,7 +119,14 @@ export function MeetingsPage() {
         />
       ) : (
         <div className="meeting-grid">
-          {filteredMeetings.map((meeting) => <MeetingCard meeting={meeting} key={meeting.id} />)}
+          {filteredMeetings.map((meeting) => (
+            <MeetingCard
+              meeting={meeting}
+              isRetrying={retryingId === meeting.id}
+              key={meeting.id}
+              onRetry={retryMeeting}
+            />
+          ))}
         </div>
       )}
     </div>

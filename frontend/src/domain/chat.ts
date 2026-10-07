@@ -2,12 +2,8 @@ import type { MeetingId } from './meeting';
 
 export type ChatRole = 'user' | 'assistant';
 
-/**
- * Frontend-only placeholder. This is deliberately not presented as a backend/KAS
- * contract and should be replaced once the team agrees on citation semantics.
- */
+/** Confirmed backend citation contract. Turn ranges are zero-based and inclusive. */
 export interface SourceReference {
-  contract: 'provisional-frontend';
   id: string;
   meetingId: MeetingId;
   turnStart: number;
@@ -16,14 +12,18 @@ export interface SourceReference {
   excerpt: string;
 }
 
+/** Fixture-only marker. It never appears in a real backend response. */
+export interface MockSourceReference extends SourceReference {
+  sourceKind: 'mock-provisional';
+}
+
 /**
  * Mock-only links between generated insight cards and transcript turns. These
  * mappings are not part of the AI Processing Service or KAS API contracts.
  */
 export interface ProvisionalInsightSourceMappings {
-  contract: 'provisional-frontend-mock';
-  actionItems: Record<number, SourceReference>;
-  decisions: Record<number, SourceReference>;
+  actionItems: Record<number, MockSourceReference>;
+  decisions: Record<number, MockSourceReference>;
 }
 
 export interface ChatMessage {
@@ -31,5 +31,5 @@ export interface ChatMessage {
   role: ChatRole;
   content: string;
   createdAt: string;
-  sources?: SourceReference[];
+  sources: SourceReference[] | null;
 }

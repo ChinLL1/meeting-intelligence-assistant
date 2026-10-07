@@ -13,6 +13,28 @@ import type { SourceReference } from '../domain/chat';
 import { asMeetingId, type Meeting } from '../domain/meeting';
 import { useMeetingService } from '../services/ServiceProvider';
 import { formatMeetingDate } from '../utils/format';
+import { environment } from '../config/environment';
+import { isAbortError } from '../services/ApiError';
+
+function MeetingHeader({ meeting }: { meeting: Meeting }) {
+  return (
+    <header className="detail-header">
+      <div>
+        <div className="detail-header__status">
+          <StatusBadge status={meeting.status} />
+          <span>{meeting.status === 'processing' ? `Stage: ${meeting.stage}` : meeting.status === 'ready' ? 'AI insights available' : `Stopped during ${meeting.stage}`}</span>
+        </div>
+        <h1>{meeting.title}</h1>
+        <div className="detail-meta">
+          <span className="detail-meta__item"><Calendar size={16} /><span><small>Date & time</small><strong>{formatMeetingDate(meeting.date)}</strong></span></span>
+          <span className="detail-meta__item"><Clock3 size={16} /><span><small>Duration</small><strong>{meeting.durationMinutes !== null ? `${meeting.durationMinutes} minutes` : 'Unavailable'}</strong></span></span>
+          <span className="detail-meta__item"><Users size={16} /><span><small>Participants</small><strong>{meeting.participantCount ?? '—'}</strong></span></span>
+          <span className="detail-meta__item"><FileText size={16} /><span><small>Transcript</small><strong>{meeting.fileName}</strong></span></span>
+        </div>
+      </div>
+    </header>
+  );
+}
 
 export function MeetingDetailPage() {
   const { meetingId = '' } = useParams();
@@ -21,22 +43,41 @@ export function MeetingDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loadKey, setLoadKey] = useState(0);
+  const [isRetrying, setIsRetrying] = useState(false);
+  const [operationError, setOperationError] = useState<string | null>(null);
   const [highlightedRange, setHighlightedRange] = useState<{ start: number; end: number } | null>(null);
   const highlightTimer = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
+    let timer: number | null = null;
+    const controller = new AbortController();
     setIsLoading(true);
     setError(null);
-    meetingService.getMeeting(asMeetingId(meetingId))
-      .then((result) => {
+    const load = async () => {
+      try {
+        const result = await meetingService.getMeeting(asMeetingId(meetingId), { signal: controller.signal });
         if (!active) return;
         setMeeting(result);
-        if (!result) setError('The requested meeting does not exist.');
-      })
-      .catch(() => active && setError('Meeting details could not be loaded.'))
-      .finally(() => active && setIsLoading(false));
-    return () => { active = false; };
+        setIsLoading(false);
+        if (!result) {
+          setError('The requested meeting does not exist.');
+        } else if (result.status === 'processing') {
+          timer = window.setTimeout(load, environment.pollingIntervalMs);
+        }
+      } catch (loadError) {
+        if (active && !isAbortError(loadError)) {
+          setError(loadError instanceof Error ? loadError.message : 'Meeting details could not be loaded.');
+          setIsLoading(false);
+        }
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+      controller.abort();
+      if (timer !== null) window.clearTimeout(timer);
+    };
   }, [meetingId, meetingService, loadKey]);
 
   useEffect(() => () => {
@@ -62,6 +103,21 @@ export function MeetingDetailPage() {
     }, 2400);
   };
 
+  const retryProcessing = async () => {
+    if (!meeting) return;
+    setIsRetrying(true);
+    setOperationError(null);
+    try {
+      const processingMeeting = await meetingService.reprocessMeeting(meeting.id);
+      setMeeting(processingMeeting);
+      setLoadKey((key) => key + 1);
+    } catch (retryError) {
+      setOperationError(retryError instanceof Error ? retryError.message : 'Processing could not be restarted.');
+    } finally {
+      setIsRetrying(false);
+    }
+  };
+
   if (isLoading) {
     return <PageState kind="loading" title="Loading meeting" description="Retrieving transcript and insights…" />;
   }
@@ -81,7 +137,8 @@ export function MeetingDetailPage() {
     return (
       <div className="page-stack page-stack--narrow">
         <Link className="back-link" to="/meetings"><ArrowLeft size={16} /> Back to meetings</Link>
-        <PageState kind="processing" title="Meeting is being processed" description="The transcript is being prepared and insights will appear when processing is complete." />
+        <MeetingHeader meeting={meeting} />
+        <PageState kind="processing" title="Meeting is being processed" description={`Current stage: ${meeting.stage}. Insights will appear when processing is complete.`} />
       </div>
     );
   }
@@ -90,7 +147,14 @@ export function MeetingDetailPage() {
     return (
       <div className="page-stack page-stack--narrow">
         <Link className="back-link" to="/meetings"><ArrowLeft size={16} /> Back to meetings</Link>
-        <PageState kind="error" icon={AlertTriangle} title="Processing failed" description={meeting.failureReason ?? 'This meeting could not be processed.'} action={<Link className="button button--primary" to="/meetings/new">Upload another transcript</Link>} />
+        <MeetingHeader meeting={meeting} />
+        <PageState
+          kind="error"
+          icon={AlertTriangle}
+          title="Processing failed"
+          description={operationError ?? meeting.failureReason ?? 'This meeting could not be processed.'}
+          action={<button className="button button--primary" disabled={isRetrying} onClick={retryProcessing} type="button"><RefreshCw className={isRetrying ? 'spin' : ''} size={16} /> {isRetrying ? 'Retrying…' : 'Retry processing'}</button>}
+        />
       </div>
     );
   }
@@ -98,18 +162,7 @@ export function MeetingDetailPage() {
   return (
     <div className="page-stack meeting-detail">
       <Link className="back-link" to="/meetings"><ArrowLeft size={16} /> Back to meetings</Link>
-      <header className="detail-header">
-        <div>
-          <div className="detail-header__status"><StatusBadge status={meeting.status} /><span>AI insights available</span></div>
-          <h1>{meeting.title}</h1>
-          <div className="detail-meta">
-            <span className="detail-meta__item"><Calendar size={16} /><span><small>Date & time</small><strong>{formatMeetingDate(meeting.date)}</strong></span></span>
-            <span className="detail-meta__item"><Clock3 size={16} /><span><small>Duration</small><strong>{meeting.durationMinutes ? `${meeting.durationMinutes} minutes` : 'Unavailable'}</strong></span></span>
-            <span className="detail-meta__item"><Users size={16} /><span><small>Participants</small><strong>{meeting.participantCount ?? '—'}</strong></span></span>
-            <span className="detail-meta__item"><FileText size={16} /><span><small>Transcript</small><strong>{meeting.fileName}</strong></span></span>
-          </div>
-        </div>
-      </header>
+      <MeetingHeader meeting={meeting} />
 
       <div className="detail-grid">
         <div className="detail-main">
