@@ -7,8 +7,13 @@ export function AppShell() {
   const navigate = useNavigate();
 
   const signOut = async () => {
-    await logout();
-    navigate('/login', { replace: true });
+    try {
+      await logout();
+    } catch (error) {
+      console.error('The backend logout request failed; the local session was cleared.', error);
+    } finally {
+      navigate('/login', { replace: true });
+    }
   };
 
   return (

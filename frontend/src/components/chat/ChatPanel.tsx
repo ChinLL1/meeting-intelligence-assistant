@@ -22,19 +22,41 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const sendControllerRef = useRef<AbortController | null>(null);
+  const requestScopeRef = useRef(0);
+  const currentMeetingIdRef = useRef(meetingId);
+  currentMeetingIdRef.current = meetingId;
 
   useEffect(() => {
+    const requestScope = ++requestScopeRef.current;
     let active = true;
     const controller = new AbortController();
+    sendControllerRef.current?.abort();
+    sendControllerRef.current = null;
+    setMessages([]);
+    setInput('');
     setIsLoading(true);
+    setIsSending(false);
     setError(null);
     meetingService.getChatHistory(meetingId, { signal: controller.signal })
-      .then((history) => active && setMessages(history))
-      .catch((loadError) => {
-        if (active && !isAbortError(loadError)) setError('Chat history could not be loaded.');
+      .then((history) => {
+        if (active && requestScopeRef.current === requestScope) setMessages(history);
       })
-      .finally(() => active && setIsLoading(false));
-    return () => { active = false; controller.abort(); };
+      .catch((loadError) => {
+        if (active && requestScopeRef.current === requestScope && !isAbortError(loadError)) {
+          setError('Chat history could not be loaded.');
+        }
+      })
+      .finally(() => {
+        if (active && requestScopeRef.current === requestScope) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+      requestScopeRef.current += 1;
+      controller.abort();
+      sendControllerRef.current?.abort();
+      sendControllerRef.current = null;
+    };
   }, [meetingId, meetingService]);
 
   useEffect(() => {
@@ -44,7 +66,13 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const content = input.trim();
-    if (!content || isSending) return;
+    if (!content || isSending || isLoading) return;
+
+    const requestMeetingId = meetingId;
+    const requestScope = requestScopeRef.current;
+    const controller = new AbortController();
+    sendControllerRef.current?.abort();
+    sendControllerRef.current = controller;
 
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -59,9 +87,23 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
     setIsSending(true);
 
     try {
-      const response = await meetingService.sendChatMessage(meetingId, content);
+      const response = await meetingService.sendChatMessage(
+        requestMeetingId,
+        content,
+        { signal: controller.signal },
+      );
+      if (
+        controller.signal.aborted
+        || currentMeetingIdRef.current !== requestMeetingId
+        || requestScopeRef.current !== requestScope
+      ) return;
       setMessages((current) => [...current, response]);
     } catch (sendError) {
+      if (
+        isAbortError(sendError)
+        || currentMeetingIdRef.current !== requestMeetingId
+        || requestScopeRef.current !== requestScope
+      ) return;
       setMessages((current) => current.filter((message) => message.id !== userMessage.id));
       if (sendError instanceof ApiError && sendError.status === 409) {
         setError('This meeting is not ready for questions yet.');
@@ -71,7 +113,13 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
         setError(sendError instanceof Error ? sendError.message : 'The assistant could not respond.');
       }
     } finally {
-      setIsSending(false);
+      if (
+        currentMeetingIdRef.current === requestMeetingId
+        && requestScopeRef.current === requestScope
+      ) {
+        if (sendControllerRef.current === controller) sendControllerRef.current = null;
+        setIsSending(false);
+      }
     }
   };
 
@@ -116,6 +164,7 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
       <form className="chat-composer" onSubmit={submit}>
         <textarea
           aria-label="Ask about this meeting"
+          disabled={isLoading}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey) {
@@ -128,7 +177,7 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
           rows={2}
           value={input}
         />
-        <button className="send-button" disabled={!input.trim() || isSending} type="submit" aria-label="Send message">
+        <button className="send-button" disabled={!input.trim() || isSending || isLoading} type="submit" aria-label="Send message">
           <Send size={18} />
         </button>
       </form>

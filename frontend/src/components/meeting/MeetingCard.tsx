@@ -30,7 +30,7 @@ export function MeetingCard({ meeting, isRetrying, onRetry }: MeetingCardProps) 
         <h2>{meeting.title}</h2>
         <p className="meeting-card__date"><Calendar size={15} /> {formatMeetingDate(meeting.date)}</p>
         <div className="meeting-card__meta">
-          <span><Clock3 size={15} /> {meeting.durationMinutes ? `${meeting.durationMinutes} min` : 'Duration pending'}</span>
+          <span><Clock3 size={15} /> {meeting.durationMinutes !== null ? `${meeting.durationMinutes} min` : 'Duration pending'}</span>
           <span><Users size={15} /> {meeting.participantCount ?? '—'} participants</span>
         </div>
         {meeting.status === 'ready' && meeting.insightCounts ? (

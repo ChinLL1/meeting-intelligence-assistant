@@ -54,6 +54,7 @@ export function MeetingDetailPage() {
     const controller = new AbortController();
     setIsLoading(true);
     setError(null);
+    setOperationError(null);
     const load = async () => {
       try {
         const result = await meetingService.getMeeting(asMeetingId(meetingId), { signal: controller.signal });

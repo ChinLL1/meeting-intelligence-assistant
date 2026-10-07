@@ -12,7 +12,7 @@ Copy `environment.example` to `.env.local` and choose a service mode:
 
 ```dotenv
 VITE_API_MODE=mock
-VITE_BACKEND_BASE_URL=http://127.0.0.1:8000
+VITE_BACKEND_BASE_URL=http://localhost:8000
 ```
 
 - `VITE_API_MODE=mock` (the default) keeps the Phase 1 fixtures, provisional fixture
@@ -20,6 +20,12 @@ VITE_BACKEND_BASE_URL=http://127.0.0.1:8000
 - `VITE_API_MODE=http` uses the confirmed `/api/auth`, `/api/meetings`, and meeting chat
   endpoints at `VITE_BACKEND_BASE_URL`.
 - Restart the Vite development server after changing environment variables.
+
+HTTP mode requires the backend stack to be running. Meeting processing is orchestrated by
+the backend and depends on both the AI Processing Service and Knowledge Assistant Service.
+The browser should open the Vite app at `http://localhost:5173` when the backend URL is
+`http://localhost:8000`. Keep the frontend and backend on the same hostname (`localhost` in
+development) so the backend's `SameSite=Lax` refresh cookie is sent correctly.
 
 ## Authentication
 
@@ -40,6 +46,9 @@ cancelled when their page unmounts.
 The current backend accepts **WebVTT (`.vtt`) only**, with a 10 MB frontend validation limit
 and a 200-character meeting-title limit. `.txt` and `.docx` must remain disabled until the
 backend contract is expanded.
+
+Full-stack end-to-end testing is still required after the backend, AI Processing, and KAS
+changes are merged and the complete stack is running.
 
 ## Commands
 

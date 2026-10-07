@@ -127,9 +127,9 @@ export function NewMeetingPage() {
           <div className="form-section">
             <div className="form-section__number">2</div>
             <div className="form-section__content">
-              <label>Meeting transcript</label>
+              <label htmlFor="meeting-transcript">Meeting transcript</label>
               <p>Upload the format currently accepted by the backend.</p>
-              <FileDropzone file={file} error={fileError ?? undefined} disabled={isProcessing} onFileChange={selectFile} />
+              <FileDropzone inputId="meeting-transcript" file={file} error={fileError ?? undefined} disabled={isProcessing} onFileChange={selectFile} />
             </div>
           </div>
 

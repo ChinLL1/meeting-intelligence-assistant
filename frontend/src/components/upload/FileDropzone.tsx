@@ -2,13 +2,20 @@ import { FileCheck2, FileUp, X } from 'lucide-react';
 import { type DragEvent, useRef, useState } from 'react';
 
 interface FileDropzoneProps {
+  inputId?: string;
   file: File | null;
   error?: string;
   disabled?: boolean;
   onFileChange: (file: File | null) => void;
 }
 
-export function FileDropzone({ file, error, disabled, onFileChange }: FileDropzoneProps) {
+export function FileDropzone({
+  inputId = 'meeting-transcript',
+  file,
+  error,
+  disabled,
+  onFileChange,
+}: FileDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -32,6 +39,7 @@ export function FileDropzone({ file, error, disabled, onFileChange }: FileDropzo
   return (
     <div
       className={`dropzone${isDragging ? ' dropzone--active' : ''}${error ? ' dropzone--error' : ''}`}
+      aria-disabled={disabled}
       onClick={() => !disabled && inputRef.current?.click()}
       onDragEnter={(event) => { event.preventDefault(); setIsDragging(true); }}
       onDragLeave={() => setIsDragging(false)}
@@ -45,6 +53,7 @@ export function FileDropzone({ file, error, disabled, onFileChange }: FileDropzo
     >
       <input
         ref={inputRef}
+        id={inputId}
         accept=".vtt,text/vtt"
         disabled={disabled}
         onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
