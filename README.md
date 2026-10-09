@@ -15,12 +15,20 @@ Run each service in a separate PowerShell terminal. Activate the virtual environ
 
 ### Backend
 
+The backend needs its own dependencies and database first (see [backend/README.md](backend/README.md)):
+
+```powershell
+pip install -r backend/requirements.txt
+docker compose up -d backend-db
+```
+
 ```powershell
 cd C:\Users\ASUS\Documents\SC3099_Group5\backend
+alembic upgrade head
 uvicorn src.main:app --reload --port 8000
 ```
 
-Available at `http://127.0.0.1:8000`.
+Available at `http://127.0.0.1:8000`. Architecture and diagrams: [backend/docs/ARCHITECTURE.md](backend/docs/ARCHITECTURE.md).
 
 ### AI Processing Service
 

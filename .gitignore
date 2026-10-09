@@ -29,3 +29,6 @@ knowledge-assistant-service/**/testing.ipynb
 
 # QMSum data
 knowledge-assistant-service/eval/data/
+
+# Backend: uploaded transcript files
+backend/storage/
