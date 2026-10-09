@@ -63,11 +63,9 @@ Do NOT extract:
 Rules:
 1. Use only facts from the transcript; never invent a decision, owner, or date.
 2. Write each decision as one concise, standalone statement.
-3. For every decision, include one or two evidence lines copied verbatim from the transcript. Evidence must directly show the decision or the agreement;
-   do not paraphrase it and do not add text that is absent from the transcript.
-4. Merge duplicate mentions of the same decision into one item. A proposal and its later acceptance are ONE decision, not two. Never list the same choice twice in different words.
-5. Return an empty list when no decision is clearly supported.
-6. Return JSON only—no Markdown, explanation, or code fence."""
+3. Merge duplicate mentions of the same decision into one item. A proposal and its later acceptance are ONE decision, not two. Never list the same choice twice in different words.
+4. Return an empty list when no decision is clearly supported.
+5. Return JSON only—no Markdown, explanation, or code fence."""
 
 DECISION_JSON = """"decisions": [
         {
