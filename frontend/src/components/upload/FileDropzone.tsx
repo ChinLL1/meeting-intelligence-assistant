@@ -1,5 +1,6 @@
 import { FileCheck2, FileUp, X } from 'lucide-react';
 import { type DragEvent, useRef, useState } from 'react';
+import { TRANSCRIPT_EXTENSIONS } from '../../domain/meeting';
 
 interface FileDropzoneProps {
   inputId?: string;
@@ -29,7 +30,7 @@ export function FileDropzone({
     return (
       <div className={`selected-file${error ? ' selected-file--error' : ''}`}>
         <span className="selected-file__icon"><FileCheck2 size={24} /></span>
-        <span><strong>{file.name}</strong><small>{Math.max(1, Math.round(file.size / 1024))} KB · WebVTT transcript</small></span>
+        <span><strong>{file.name}</strong><small>{Math.max(1, Math.round(file.size / 1024))} KB · Meeting transcript</small></span>
         <button type="button" onClick={() => onFileChange(null)} disabled={disabled} aria-label="Remove selected file"><X size={18} /></button>
         {error ? <p role="alert">{error}</p> : null}
       </div>
@@ -54,7 +55,7 @@ export function FileDropzone({
       <input
         ref={inputRef}
         id={inputId}
-        accept=".vtt,text/vtt"
+        accept={TRANSCRIPT_EXTENSIONS.join(',')}
         disabled={disabled}
         onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
         type="file"
@@ -62,7 +63,7 @@ export function FileDropzone({
       <span className="dropzone__icon"><FileUp size={28} /></span>
       <strong>Drop your transcript here</strong>
       <p>or <span>browse from your computer</span></p>
-      <small>WebVTT (.vtt) · UTF-8 text</small>
+      <small>{TRANSCRIPT_EXTENSIONS.join(', ')} · up to 10 MB</small>
       {error ? <p className="field-error" role="alert">{error}</p> : null}
     </div>
   );
