@@ -7,6 +7,12 @@ export type MeetingId = string & { readonly [meetingIdBrand]: 'MeetingId' };
 
 export const asMeetingId = (value: string): MeetingId => value as MeetingId;
 
+/** Transcript formats the upload accepts. The backend's BACKEND_ALLOWED_EXTENSIONS must list the same. */
+export const TRANSCRIPT_EXTENSIONS = ['.vtt', '.docx', '.txt'] as const;
+
+export const isSupportedTranscript = (fileName: string): boolean =>
+  TRANSCRIPT_EXTENSIONS.some((extension) => fileName.toLowerCase().endsWith(extension));
+
 export type MeetingStatus = 'processing' | 'ready' | 'failed';
 export type ProcessingStage = 'uploading' | 'indexing' | 'analysing' | 'complete';
 

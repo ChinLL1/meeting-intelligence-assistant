@@ -43,9 +43,10 @@ after which the frontend polls the meeting detail endpoint and displays the `upl
 listed meeting is processing. Polling stops at `ready` or `failed`, and requests/timers are
 cancelled when their page unmounts.
 
-The current backend accepts **WebVTT (`.vtt`) only**, with a 10 MB frontend validation limit
-and a 200-character meeting-title limit. `.txt` and `.docx` must remain disabled until the
-backend contract is expanded.
+The upload page accepts `.vtt`, `.docx` and `.txt`, with a 10 MB frontend validation limit
+and a 200-character meeting-title limit. The backend must allow the same types
+(`BACKEND_ALLOWED_EXTENSIONS=.vtt,.docx,.txt`); otherwise it answers 415 and the page shows
+its message.
 
 Full-stack end-to-end testing is still required after the backend, AI Processing, and KAS
 changes are merged and the complete stack is running.

@@ -4,16 +4,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { FileDropzone } from '../components/upload/FileDropzone';
 import { ProcessingTimeline } from '../components/upload/ProcessingTimeline';
-import type { UploadProgress } from '../domain/meeting';
+import { isSupportedTranscript, TRANSCRIPT_EXTENSIONS, type UploadProgress } from '../domain/meeting';
 import { useMeetingService } from '../services/ServiceProvider';
 import { ApiError, isAbortError } from '../services/ApiError';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const SUPPORTED_FORMATS = TRANSCRIPT_EXTENSIONS.join(', ');
 
 function uploadErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 413) return 'This transcript is larger than 10 MB. Choose a smaller .vtt file.';
-    if (error.status === 415) return 'The backend accepts WebVTT (.vtt) transcripts only.';
+    if (error.status === 413) return 'This transcript is larger than 10 MB. Choose a smaller file.';
+    // the backend's own message names the types it is configured to accept
+    if (error.status === 415) return error.message || 'The backend does not accept this file type.';
     if (error.status === 422) return error.message || 'Check the meeting title and transcript, then try again.';
     return error.message;
   }
@@ -39,8 +41,8 @@ export function NewMeetingPage() {
     setFile(nextFile);
     setFileError(null);
     if (!nextFile) return;
-    if (!nextFile.name.toLowerCase().endsWith('.vtt')) {
-      setFileError('Choose a WebVTT (.vtt) transcript. Other document formats are not supported yet.');
+    if (!isSupportedTranscript(nextFile.name)) {
+      setFileError(`Choose a transcript in one of these formats: ${SUPPORTED_FORMATS}.`);
     } else if (nextFile.size === 0) {
       setFileError('This file is empty. Choose a transcript that contains meeting content.');
     } else if (nextFile.size > MAX_FILE_BYTES) {
@@ -58,8 +60,8 @@ export function NewMeetingPage() {
         : null;
     const currentFileError = !file
       ? 'Choose a transcript to upload.'
-      : !file.name.toLowerCase().endsWith('.vtt')
-        ? 'Choose a WebVTT (.vtt) transcript.'
+      : !isSupportedTranscript(file.name)
+        ? `Choose a transcript in one of these formats: ${SUPPORTED_FORMATS}.`
         : file.size === 0
           ? 'This file is empty.'
           : file.size > MAX_FILE_BYTES
@@ -128,7 +130,7 @@ export function NewMeetingPage() {
             <div className="form-section__number">2</div>
             <div className="form-section__content">
               <label htmlFor="meeting-transcript">Meeting transcript</label>
-              <p>Upload the format currently accepted by the backend.</p>
+              <p>Upload the transcript exported from your meeting tool.</p>
               <FileDropzone inputId="meeting-transcript" file={file} error={fileError ?? undefined} disabled={isProcessing} onFileChange={selectFile} />
             </div>
           </div>
@@ -155,7 +157,7 @@ export function NewMeetingPage() {
           <section className="info-card">
             <h2><Info size={17} /> Before uploading</h2>
             <ul>
-              <li>Export the transcript as WebVTT (.vtt).</li>
+              <li>Accepted formats: {SUPPORTED_FORMATS}.</li>
               <li>Keep the file at or below 10 MB.</li>
               <li>Check that the file contains readable speech cues.</li>
               <li>Speaker names and timestamps improve the transcript view.</li>
