@@ -50,7 +50,7 @@ class Settings:
         "BACKEND_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024))))
     # kept equal to the parsers the Knowledge Assistant Service has (parsing/transcript.py)
     allowed_extensions: list[str] = field(default_factory=lambda: [
-        ext.lower() for ext in _csv(os.environ.get("BACKEND_ALLOWED_EXTENSIONS", ".vtt"))])
+        ext.lower() for ext in _csv(os.environ.get("BACKEND_ALLOWED_EXTENSIONS", ".vtt,.docx,.txt"))])
 
     ai_service_url: str = field(default_factory=lambda: os.environ.get(
         "AI_SERVICE_URL", "http://127.0.0.1:8001"))
