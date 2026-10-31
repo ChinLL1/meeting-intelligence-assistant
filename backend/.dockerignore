@@ -1,0 +1,7 @@
+# Everything in this folder is sent to Docker before a build starts, whether or not the
+# Dockerfile copies it. These are useless inside the image (and .env may hold secrets).
+**/__pycache__/
+.pytest_cache/
+storage/
+.env
+tests/
