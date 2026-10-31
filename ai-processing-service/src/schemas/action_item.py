@@ -1,6 +1,8 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
+from .citation import CitedItem
+
 class ActionItemRequest(BaseModel):
     """Payload used to extract action items from a meeting transcript."""
 
@@ -23,7 +25,7 @@ class ActionItemRequest(BaseModel):
         ],
     )
 
-class ActionItem(BaseModel):
+class ActionItem(CitedItem):
     """A single action item extracted from the meeting."""
 
     person: Optional[str] = Field(

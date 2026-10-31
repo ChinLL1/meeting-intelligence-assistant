@@ -7,7 +7,7 @@ from sqlalchemy import func, select, update
 from src import models
 from src.config import settings
 from src.db import SessionLocal
-from src.processing import fail_interrupted
+from src.processing import fail_interrupted, transcript_text
 
 from .conftest import VTT, UpstreamError, register, upload
 
@@ -39,10 +39,10 @@ def test_upload_returns_processing_then_becomes_ready(client, auth, kas, ai):
     assert meeting["summary"] == "The team picked a sensor supplier."
     assert meeting["topics"] == ["Sensor supplier"]
     assert meeting["actionItems"] == [
-        {"person": "Bob", "task": "Email the second firm", "deadline": "Friday"},
-        {"person": None, "task": "Review the budget", "deadline": None},
+        {"person": "Bob", "task": "Email the second firm", "deadline": "Friday", "sources": []},
+        {"person": None, "task": "Review the budget", "deadline": None, "sources": []},
     ]
-    assert meeting["decisions"] == [{"decision": "Go with the second firm."}]
+    assert meeting["decisions"] == [{"decision": "Go with the second firm.", "sources": []}]
     assert [(t["index"], t["speaker"]) for t in meeting["transcript"]] == [(0, "Alice"), (1, "Bob")]
     assert (meeting["transcript"][1]["start"], meeting["transcript"][1]["end"]) == (3.0, 125.0)
     assert meeting["durationMinutes"] == 2
@@ -193,3 +193,49 @@ def test_health_reports_each_dependency(client):
                      "knowledge_assistant_service": "up"},
     }
     assert client.get("/").json() == {"message": "Backend is running"}
+
+
+def wait_ready(client, auth, meeting_id):
+    return client.get(f"/api/meetings/{meeting_id}", headers=auth).json()
+
+
+def test_action_items_and_decisions_quote_the_turns_they_came_from(client, auth, ai):
+    ai.result = {
+        "summary": "s", "topics": [],
+        "action_items": [{"person": "Bob", "task": "t", "deadline": None,
+                          "citations": [{"turn_start": 1, "turn_end": 1}]}],
+        # 99 is not a turn of this meeting, so only the first range survives
+        "decisions": [{"decision": "d", "citations": [{"turn_start": 0, "turn_end": 1},
+                                                      {"turn_start": 99, "turn_end": 99}]}],
+    }
+    meeting = upload(client, auth).json()
+    body = wait_ready(client, auth, meeting["id"])
+
+    action_source = body["actionItems"][0]["sources"][0]
+    assert (action_source["turnStart"], action_source["turnEnd"], action_source["label"]) == (1, 1, "Turn 2")
+    assert action_source["excerpt"] == f"{body['transcript'][1]['speaker']}: {body['transcript'][1]['content']}"
+    assert action_source["meetingId"] == meeting["id"]
+
+    sources = body["decisions"][0]["sources"]
+    assert [(s["turnStart"], s["turnEnd"]) for s in sources] == [(0, 1)]
+    assert sources[0]["label"] == "Turns 1–2"
+
+
+def test_items_without_citations_have_no_sources(client, auth):
+    meeting = upload(client, auth).json()
+    body = wait_ready(client, auth, meeting["id"])
+    assert all(item["sources"] == [] for item in body["actionItems"] + body["decisions"])
+
+
+def test_each_turn_is_one_line_for_the_ai_service(client, auth, ai):
+    # the AI service cites a turn by its line number, so a line break inside a turn would
+    # shift every citation after it
+    meeting = upload(client, auth).json()
+    body = wait_ready(client, auth, meeting["id"])
+    assert len(ai.transcripts[0].split("\n")) == len(body["transcript"])
+
+
+def test_transcript_text_keeps_a_turn_with_a_line_break_on_one_line():
+    turns = [models.TranscriptTurn(turn_index=0, speaker="Ann", content="one\ntwo"),
+             models.TranscriptTurn(turn_index=1, speaker="Unknown", content="three")]
+    assert transcript_text(turns) == "Ann: one two\nthree"

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from . import models
 from .clients import AIProcessingClient, KnowledgeAssistantClient, TranscriptRejected, UpstreamError
+from .schemas import valid_citations
 from .storage import LocalStorage
 
 logger = logging.getLogger(__name__)
@@ -24,11 +25,12 @@ UNKNOWN_SPEAKER = "Unknown"
 
 
 def transcript_text(turns: list[models.TranscriptTurn]) -> str:
-    """Render turns as "Speaker: text" lines, the plain transcript the AI service expects."""
-    return "\n".join(
-        t.content if t.speaker == UNKNOWN_SPEAKER else f"{t.speaker}: {t.content}"
-        for t in turns
-    )
+    """Render turns as "Speaker: text" lines, the plain transcript the AI service expects.
+
+    Exactly one line per turn, in order: the AI service cites a turn by its line number.
+    """
+    lines = (t.content if t.speaker == UNKNOWN_SPEAKER else f"{t.speaker}: {t.content}" for t in turns)
+    return "\n".join(" ".join(line.split()) for line in lines)
 
 
 def _store_turns(session: Session, meeting: models.Meeting, indexed: dict) -> None:
@@ -53,16 +55,19 @@ def _store_turns(session: Session, meeting: models.Meeting, indexed: dict) -> No
 
 
 def _store_analysis(meeting: models.Meeting, analysed: dict) -> None:
+    turn_count = len(meeting.turns)
     try:
         summary = analysed["summary"]
         topics = [str(topic) for topic in analysed["topics"]]
         action_items = [
             models.ActionItem(position=i, person=a.get("person"), task=a["task"],
-                              deadline=a.get("deadline"))
+                              deadline=a.get("deadline"),
+                              citations=valid_citations(a.get("citations"), turn_count))
             for i, a in enumerate(analysed["action_items"])
         ]
         decisions = [
-            models.Decision(position=i, decision=d["decision"])
+            models.Decision(position=i, decision=d["decision"],
+                            citations=valid_citations(d.get("citations"), turn_count))
             for i, d in enumerate(analysed["decisions"])
         ]
     except (KeyError, TypeError, AttributeError):

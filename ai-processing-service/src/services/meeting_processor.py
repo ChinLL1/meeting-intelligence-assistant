@@ -7,6 +7,18 @@ from .actionItem_extractor import ACTION_ITEM_JSON, ACTION_ITEM_RULES, _parse_ac
 from .decision_extractor import DECISION_JSON, DECISION_RULES, _parse_decisions, extract_decision
 from .summary_extractor import SUMMARY_JSON, SUMMARY_RULES, _parse_summary, generate_summary
 from .topic_extractor import TOPIC_JSON, TOPIC_RULES, _parse_topics, extract_topics
+from .turn_sources import number_lines, to_citations
+
+
+# The combined call also asks where each action item and decision came from.
+ACTION_ITEM_JSON_WITH_TURNS = ACTION_ITEM_JSON.replace(
+    '"deadline": "..."', '"deadline": "...",\n            "turns": [12, 13]')
+DECISION_JSON_WITH_TURNS = DECISION_JSON.replace(
+    '"decision": "..."', '"decision": "...",\n            "turns": [40]')
+
+TURN_RULES = """Every transcript line starts with its turn number in square brackets, for example [12].
+For each action item and each decision, set "turns" to the numbers of the one to three lines that most directly state or agree it.
+Use only numbers that appear in the transcript. Never write turn numbers inside any other field."""
 
 
 def build_combined_prompt(transcript: str) -> str:
@@ -30,19 +42,22 @@ Put all four results into a single JSON object.
 ### Task 4: "topics"
 {TOPIC_RULES}
 
+### Source turns
+{TURN_RULES}
+
 Return JSON only—no Markdown, explanation, or code fence.
 Return exactly this JSON shape:
 
 {{
     {SUMMARY_JSON},
-    {ACTION_ITEM_JSON},
-    {DECISION_JSON},
+    {ACTION_ITEM_JSON_WITH_TURNS},
+    {DECISION_JSON_WITH_TURNS},
     {TOPIC_JSON}
 }}
 
 Meeting transcript:
 ---
-{transcript}
+{number_lines(transcript)}
 ---
 """
 
@@ -84,6 +99,12 @@ def process_meeting_single_call(meeting_id: int, transcript: str) -> ProcessResp
             # → calls generate_response → extra LLM call (only when needed)
             print(f"Combined call: '{name}' invalid ({type(exc).__name__}: {exc}); retrying alone.")
             results[name] = fallback(transcript)
+
+    # Check the turn numbers the model gave. A section that came from a single-task
+    # fallback has none, so its items simply carry no citations.
+    line_count = len(transcript.split("\n"))
+    for item in [*results["action_items"], *results["decisions"]]:
+        item.citations = to_citations(item.turns, line_count)
 
     # results has the keys summary, action_items, decisions, topics,
     # which are passed straight into ProcessResponse.

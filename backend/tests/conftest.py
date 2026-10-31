@@ -82,6 +82,7 @@ class FakeAi:
     def __init__(self):
         self.transcripts: list[str] = []
         self.error: Exception | None = None
+        self.result: dict | None = None   # a test can set what the service answers
 
     def is_up(self):
         return False
@@ -90,6 +91,8 @@ class FakeAi:
         if self.error:
             raise self.error
         self.transcripts.append(transcript)
+        if self.result:
+            return self.result
         return {
             "meeting_id": meeting_id,
             "summary": "The team picked a sensor supplier.",

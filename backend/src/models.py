@@ -117,6 +117,8 @@ class ActionItem(Base):
     person: Mapped[str | None] = mapped_column(Text)
     task: Mapped[str] = mapped_column(Text)
     deadline: Mapped[str | None] = mapped_column(Text)
+    # [{"turn_start": int, "turn_end": int}, ...], as on an assistant chat message
+    citations: Mapped[list[dict] | None] = mapped_column(JSON)
 
 
 class Decision(Base):
@@ -128,6 +130,7 @@ class Decision(Base):
         ForeignKey("meetings.id", ondelete="CASCADE"), index=True)
     position: Mapped[int]
     decision: Mapped[str] = mapped_column(Text)
+    citations: Mapped[list[dict] | None] = mapped_column(JSON)
 
 
 class ChatMessage(Base):

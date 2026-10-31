@@ -1,4 +1,4 @@
-import type { ProvisionalInsightSourceMappings } from './chat';
+import type { ProvisionalInsightSourceMappings, SourceReference } from './chat';
 
 declare const meetingIdBrand: unique symbol;
 
@@ -26,11 +26,13 @@ export interface ActionItem {
   person: string | null;
   task: string;
   deadline: string | null;
+  sources?: SourceReference[];
 }
 
 /** Confirmed AI Processing Service decision shape. */
 export interface Decision {
   decision: string;
+  sources?: SourceReference[];
 }
 
 /** Confirmed Knowledge Assistant turn shape. */
