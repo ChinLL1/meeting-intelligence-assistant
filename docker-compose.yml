@@ -65,7 +65,67 @@ services:
       # the first start downloads the 2.3 GB model before the service can answer
       start_period: 900s
 
+  ai:
+    build: ./ai-processing-service
+    container_name: ai-service
+    init: true
+    environment:
+      # taken from the repo-root .env. Without a key, uploads fail at the analysis step
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      # optional second model, tried once when the first is busy
+      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-}
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: backend-service
+    init: true
+    environment:
+      # inside Compose the other containers are reached by service name
+      BACKEND_DATABASE_URL: postgresql+psycopg://backend:${BACKEND_DB_PASSWORD:-backend_dev_password}@backend-db:5432/backend
+      AI_SERVICE_URL: http://ai:8001
+      KAS_URL: http://kas:8002
+      BACKEND_ALLOWED_EXTENSIONS: ".vtt,.docx,.txt"
+      # unset = a random secret per start, so everyone is logged out on restart
+      BACKEND_JWT_SECRET: ${BACKEND_JWT_SECRET:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      # uploaded transcript files
+      - backend_storage:/app/storage
+    depends_on:
+      backend-db:
+        condition: service_healthy
+      ai:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # the address the BROWSER uses to reach the backend
+        VITE_BACKEND_BASE_URL: http://localhost:8000
+    container_name: frontend
+    ports:
+      # 5173 is the address the backend allows browser calls from (BACKEND_CORS_ORIGINS)
+      - "5173:80"
+    depends_on:
+      - backend
+
 volumes:
   backend_pgdata:
+  backend_storage:
   kas_pgdata:
   kas_models:
