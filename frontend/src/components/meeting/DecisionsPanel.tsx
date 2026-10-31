@@ -27,15 +27,17 @@ export function DecisionsPanel({
               <span className="decision-list__number">{String(index + 1).padStart(2, '0')}</span>
               <div>
                 <p>{item.decision}</p>
-                {sourceMappings?.[index] && onSourceSelect ? (
+                {onSourceSelect ? (item.sources?.length ? item.sources : sourceMappings?.[index] ? [sourceMappings[index]] : []).map((source) => (
                   <button
                     className="view-source-link"
-                    onClick={() => onSourceSelect(sourceMappings[index])}
+                    key={source.id}
+                    onClick={() => onSourceSelect(source)}
+                    style={{ marginRight: 12 }}
                     type="button"
                   >
-                    <BookOpenText size={12} /> View source · {sourceMappings[index].label}
+                    <BookOpenText size={12} /> View source · {source.label}
                   </button>
-                ) : null}
+                )) : null}
               </div>
             </li>
           ))}

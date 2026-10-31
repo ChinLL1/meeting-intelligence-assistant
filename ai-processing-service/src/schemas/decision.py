@@ -1,6 +1,8 @@
 from typing import List
 from pydantic import BaseModel, Field
 
+from .citation import CitedItem
+
 class DecisionRequest(BaseModel):
     """Payload used to extract decisions from a meeting transcript"""
 
@@ -26,7 +28,7 @@ class DecisionRequest(BaseModel):
         ],
     )
 
-class DecisionItem(BaseModel):
+class DecisionItem(CitedItem):
     """A decision extracted from the meeting."""
 
     decision: str = Field(

@@ -52,14 +52,26 @@ class AuthResponse(ApiModel):
 
 # ---- meetings
 
+class SourceReference(ApiModel):
+    id: str
+    meeting_id: str
+    # inclusive, zero-based turn range, matching TranscriptTurn.index
+    turn_start: int
+    turn_end: int
+    label: str
+    excerpt: str
+
+
 class ActionItemOut(ApiModel):
     person: str | None
     task: str
     deadline: str | None
+    sources: list[SourceReference] = []
 
 
 class DecisionOut(ApiModel):
     decision: str
+    sources: list[SourceReference] = []
 
 
 class TranscriptTurnOut(ApiModel):
@@ -103,16 +115,6 @@ class ChatRequest(ApiModel):
     message: str = Field(min_length=1, max_length=2000)
 
 
-class SourceReference(ApiModel):
-    id: str
-    meeting_id: str
-    # inclusive, zero-based turn range, matching TranscriptTurn.index
-    turn_start: int
-    turn_end: int
-    label: str
-    excerpt: str
-
-
 class ChatMessageOut(ApiModel):
     id: str
     role: Literal["user", "assistant"]
@@ -122,6 +124,22 @@ class ChatMessageOut(ApiModel):
 
 
 # ---- builders from database rows
+
+def valid_citations(raw, turn_count: int) -> list[dict]:
+    """Keep citations that point at real turns; drop anything else the model made up."""
+    citations = []
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict):
+            continue
+        start, end = item.get("turn_start"), item.get("turn_end")
+        # bool is an int in Python, so it is excluded explicitly
+        if any(not isinstance(v, int) or isinstance(v, bool) for v in (start, end)):
+            continue
+        citation = {"turn_start": start, "turn_end": end}
+        if 0 <= start <= end < turn_count and citation not in citations:
+            citations.append(citation)
+    return citations
+
 
 def user_out(user: models.User) -> UserOut:
     return UserOut(id=str(user.id), email=user.email, name=user.name)
@@ -155,24 +173,27 @@ def meeting_out(meeting: models.Meeting) -> MeetingOut:
         file_name=meeting.filename,
         summary=analysis.summary if analysis else "",
         topics=analysis.topics if analysis else [],
-        action_items=[ActionItemOut(person=a.person, task=a.task, deadline=a.deadline)
+        action_items=[ActionItemOut(person=a.person, task=a.task, deadline=a.deadline,
+                                    sources=_sources(f"action-{a.id}", meeting.id, a.citations, meeting.turns))
                       for a in meeting.action_items],
-        decisions=[DecisionOut(decision=d.decision) for d in meeting.decisions],
+        decisions=[DecisionOut(decision=d.decision,
+                               sources=_sources(f"decision-{d.id}", meeting.id, d.citations, meeting.turns))
+                   for d in meeting.decisions],
         transcript=[TranscriptTurnOut(index=t.turn_index, speaker=t.speaker, content=t.content,
                                       start=t.start_seconds, end=t.end_seconds)
                     for t in meeting.turns],
     )
 
 
-def _source(message: models.ChatMessage, position: int, citation: dict,
+def _source(source_id: str, meeting_id: int, citation: dict,
             turns: list[models.TranscriptTurn]) -> SourceReference:
     start, end = citation["turn_start"], citation["turn_end"]
     excerpt = " ".join(f"{t.speaker}: {t.content}" for t in turns[start:end + 1])
     if len(excerpt) > MAX_EXCERPT_CHARS:
         excerpt = excerpt[:MAX_EXCERPT_CHARS].rstrip() + "…"
     return SourceReference(
-        id=f"{message.id}-{position}",
-        meeting_id=str(message.meeting_id),
+        id=source_id,
+        meeting_id=str(meeting_id),
         turn_start=start,
         turn_end=end,
         # people count turns from 1; the indices stay zero-based
@@ -181,12 +202,18 @@ def _source(message: models.ChatMessage, position: int, citation: dict,
     )
 
 
+def _sources(owner_id: str, meeting_id: int, citations: list[dict] | None,
+             turns: list[models.TranscriptTurn]) -> list[SourceReference]:
+    """Quote the transcript for each citation (a turn range) stored on a row."""
+    return [_source(f"{owner_id}-{i}", meeting_id, c, turns) for i, c in enumerate(citations or [])]
+
+
 def chat_message_out(message: models.ChatMessage,
                      turns: list[models.TranscriptTurn]) -> ChatMessageOut:
     """Attach the quoted transcript text to each stored citation (a turn range)."""
     sources = None
     if message.role == "assistant":
-        sources = [_source(message, i, c, turns) for i, c in enumerate(message.citations or [])]
+        sources = _sources(str(message.id), message.meeting_id, message.citations, turns)
     return ChatMessageOut(
         id=str(message.id),
         role=message.role,

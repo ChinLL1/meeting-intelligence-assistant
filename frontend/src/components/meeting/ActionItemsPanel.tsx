@@ -31,15 +31,17 @@ export function ActionItemsPanel({
                   <span><UserRound size={14} /> {item.person ?? 'Unassigned'}</span>
                   <span><CalendarClock size={14} /> {item.deadline ?? 'No deadline'}</span>
                 </div>
-                {sourceMappings?.[index] && onSourceSelect ? (
+                {onSourceSelect ? (item.sources?.length ? item.sources : sourceMappings?.[index] ? [sourceMappings[index]] : []).map((source) => (
                   <button
                     className="view-source-link"
-                    onClick={() => onSourceSelect(sourceMappings[index])}
+                    key={source.id}
+                    onClick={() => onSourceSelect(source)}
+                    style={{ marginRight: 12 }}
                     type="button"
                   >
-                    <BookOpenText size={12} /> View source · {sourceMappings[index].label}
+                    <BookOpenText size={12} /> View source · {source.label}
                   </button>
-                ) : null}
+                )) : null}
               </div>
             </article>
           ))}
