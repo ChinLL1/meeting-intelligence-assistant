@@ -8,7 +8,8 @@ from google.genai import errors, types
 from google import genai
 
 
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")   # ai-processing-service/.env
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")   # root SC3099_Group5/.envdocker compose up -d --build ai
 
 # client = OpenAI (
 #     base_url =os.getenv("LLM_BASE_URL"),
