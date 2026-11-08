@@ -37,8 +37,7 @@ export function RegisterPage() {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <div className="auth-brand"><span><Sparkles size={23} /></span><strong>Meetwise</strong></div>
-        <p className="eyebrow">Meeting Intelligence Assistant</p>
+        <div className="auth-brand"><span><Sparkles size={23} /></span><strong>Meeting Intelligence Assistant</strong></div>
         <h1>Create your account</h1>
         <p className="auth-card__intro">Start turning meeting transcripts into clear, searchable outcomes.</p>
         {isMockMode ? <p className="auth-mode-note">Mock mode · registration stays in this browser session</p> : null}

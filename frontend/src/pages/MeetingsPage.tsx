@@ -78,7 +78,7 @@ export function MeetingsPage() {
         <div>
           <p className="eyebrow">Meeting workspace</p>
           <h1>Your meetings</h1>
-          <p>Review key outcomes, revisit the transcript, and ask questions across every conversation.</p>
+          <p>Review key outcomes, revisit the transcript, and ask questions about each meeting.</p>
         </div>
         <Link className="button button--primary" to="/meetings/new"><Plus size={17} /> New meeting</Link>
       </section>

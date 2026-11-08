@@ -34,8 +34,7 @@ export function LoginPage() {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <div className="auth-brand"><span><Sparkles size={23} /></span><strong>Meetwise</strong></div>
-        <p className="eyebrow">Meeting Intelligence Assistant</p>
+        <div className="auth-brand"><span><Sparkles size={23} /></span><strong>Meeting Intelligence Assistant</strong></div>
         <h1>Welcome back</h1>
         <p className="auth-card__intro">Sign in to access your meeting transcripts and generated insights.</p>
         {isMockMode ? <p className="auth-mode-note">Mock mode · any non-empty credentials work</p> : null}
@@ -49,7 +48,7 @@ export function LoginPage() {
             {isSubmitting ? 'Signing in…' : 'Sign in'} <ArrowRight size={17} />
           </button>
         </form>
-        <p className="auth-switch">New to Meetwise? <Link to="/register">Create an account</Link></p>
+        <p className="auth-switch">New here? <Link to="/register">Create an account</Link></p>
       </section>
     </main>
   );

@@ -26,7 +26,9 @@ torch>=2.9.1
 sentence-transformers>=6.0.1
 
 # Gemini: answers for /ask, embeddings as a comparison arm; .env loading for its key
-google-genai>=2.22.0
+# pinned: 3.0 swapped its HTTP library (httpx -> httpx2) and llm.py imports httpx for timeouts;
+# 2.23.0 is the version the AI Processing Service and local runs use
+google-genai==2.23.0
 python-dotenv>=1.1.1
 
 # OpenAI: evaluation only (comparison embeddings, a second generator, the judge)

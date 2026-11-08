@@ -44,12 +44,18 @@ def build_citations(answer: str, shown: set[int]) -> tuple[str, list[dict]]:
     text = re.sub(r"[ \t]*" + MARKER.pattern, "", answer)
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r" ?\n ?", "\n", text)
+    # "2 a.m.[5]." leaves two full stops once the marker has gone; an ellipsis is left alone
+    text = re.sub(r"(?<!\.)\.\.(?!\.)", ".", text)
     return text.strip(), citations
 
 
 def self_check() -> None:
     """local test of marker parsing, the shown-turns check and range merging."""
     shown = {10, 11, 12, 13, 14, 20, 21}
+
+    # removing a marker after "a.m." must not leave two full stops; an ellipsis stays
+    text, _ = build_citations("It moves at 2 a.m.[10]. Then... maybe [11].", shown)
+    assert text == "It moves at 2 a.m. Then... maybe.", text
 
     # a single turn, and the marker and the space before the full stop are removed
     text, citations = build_citations("They chose the second firm [12].", shown)

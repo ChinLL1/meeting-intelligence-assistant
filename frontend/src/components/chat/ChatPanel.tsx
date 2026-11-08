@@ -105,9 +105,10 @@ export function ChatPanel({ meetingId, onSourceSelect }: ChatPanelProps) {
         || requestScopeRef.current !== requestScope
       ) return;
       setMessages((current) => current.filter((message) => message.id !== userMessage.id));
+      setInput(content);
       if (sendError instanceof ApiError && sendError.status === 409) {
         setError('This meeting is not ready for questions yet.');
-      } else if (sendError instanceof ApiError && sendError.status === 502) {
+      } else if ((sendError instanceof ApiError && sendError.status >= 502) || sendError instanceof TypeError) {
         setError('The meeting assistant is temporarily unavailable. Your question was not saved; please try again.');
       } else {
         setError(sendError instanceof Error ? sendError.message : 'The assistant could not respond.');
