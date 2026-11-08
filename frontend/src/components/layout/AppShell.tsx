@@ -1,10 +1,12 @@
 import { CalendarDays, GraduationCap, LayoutDashboard, LogOut, Plus, Settings, Sparkles } from 'lucide-react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
+import { ThemeToggle } from './ThemeToggle';
 
 export function AppShell() {
   const { user, logout, isMockMode } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   const signOut = async () => {
     try {
@@ -22,14 +24,14 @@ export function AppShell() {
         <div className="brand">
           <span className="brand__mark"><Sparkles size={21} aria-hidden="true" /></span>
           <span>
-            <strong>Meetwise</strong>
-            <small>Intelligence workspace</small>
+            <strong>Meeting Intelligence</strong>
+            <small>Assistant</small>
           </span>
         </div>
 
         <nav className="sidebar__nav" aria-label="Primary navigation">
           <span className="nav-label">Workspace</span>
-          <NavLink to="/meetings" className={({ isActive }) => `nav-link${isActive ? ' nav-link--active' : ''}`}>
+          <NavLink to="/meetings" className={({ isActive }) => `nav-link${isActive && pathname !== '/meetings/new' ? ' nav-link--active' : ''}`}>
             <LayoutDashboard size={18} aria-hidden="true" />
             Meetings
           </NavLink>
@@ -50,11 +52,12 @@ export function AppShell() {
 
       <div className="app-main">
         <header className="topbar">
-          <div className="mobile-brand"><Sparkles size={19} /> Meetwise</div>
+          <div className="mobile-brand"><Sparkles size={19} /> Meeting Intelligence</div>
           <div className="topbar__context">
             <CalendarDays size={17} aria-hidden="true" />
             <span>Meeting Intelligence Assistant</span>
           </div>
+          <ThemeToggle />
           <div className="topbar__user">
             <div><strong>{user?.name}</strong><small>{user?.email}</small></div>
             <div className="avatar" aria-hidden="true">{user?.name.slice(0, 2).toUpperCase()}</div>

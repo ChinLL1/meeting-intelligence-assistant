@@ -101,7 +101,7 @@ export function MeetingDetailPage() {
     highlightTimer.current = window.setTimeout(() => {
       setHighlightedRange(null);
       highlightTimer.current = null;
-    }, 2400);
+    }, 8000);
   };
 
   const retryProcessing = async () => {

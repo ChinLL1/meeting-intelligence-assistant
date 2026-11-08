@@ -57,7 +57,7 @@ flowchart LR
     be --> files
     aip --> gemini
     kasapp --> kasdb
-    kasapp -. "answer generation<br/>(planned)" .-> gemini
+    kasapp -. "answer generation" .-> gemini
 ```
 
 ## 2. Backend components
@@ -189,7 +189,7 @@ erDiagram
 
 ## 4. Upload and processing workflow
 
-Indexing embeds the whole transcript and analysis makes four LLM calls, so the upload
+Indexing embeds the whole transcript and analysis makes one long LLM call, so the upload
 returns `202 Accepted` at once and the work continues in the background. The frontend
 polls the meeting and maps `stage` onto its progress timeline
 (`uploading → indexing → analysing → complete`).
@@ -407,11 +407,11 @@ What the backend expects from the other services, and where each contract comes 
 
 | Call | Request | Response used | Status |
 | --- | --- | --- | --- |
-| AI `POST /processing/process` | `{meeting_id: int, transcript: str}` | `{summary, action_items[{person, task, deadline}], decisions[{decision}], topics[]}` | Implemented on `ai-processing-service` |
+| AI `POST /processing/process` | `{meeting_id: int, transcript: str}` | `{summary, action_items[{person, task, deadline, citations[]}], decisions[{decision, citations[]}], topics[]}` | Implemented on `ai-processing-service` |
 | KAS `POST /index` | multipart `meeting_id` (string), `file` | `{turns[{index, speaker, content, start, end}]}` | Implemented on `main` |
 | KAS `DELETE /meetings/{id}` | – | 204, or 404 if never indexed | Implemented on `main` |
 | KAS `GET /health` | – | 200 | Implemented on `main` |
-| KAS `POST /ask` | `{meeting_id: str, question: str, history[{role, content}]}` | `{answer: str, citations[{turn_start: int, turn_end: int}]}` | **Proposed — not built yet** |
+| KAS `POST /ask` | `{meeting_id: str, question: str, history[{role, content}]}` | `{answer: str, citations[{turn_start: int, turn_end: int}]}` | Built. |
 
 The meeting id is an integer in the backend because the AI service declares
 `meeting_id: int`; KAS receives the same number as a string, which fits its
@@ -422,7 +422,7 @@ the KAS turns as `Speaker: text` lines, so both services analyse the same parsed
 
 | Decision | Why |
 | --- | --- |
-| Asynchronous processing with polling | Embedding plus four LLM calls takes far longer than a request should stay open. `202` + `stage` gives the user progress without WebSockets or a queue to operate. |
+| Asynchronous processing with polling | Embedding plus a long LLM call takes far longer than a request should stay open. `202` + `stage` gives the user progress without WebSockets or a queue to operate. |
 | In-process background tasks, not a job queue | One less service to run for a prototype. The cost is that work does not survive a restart; that is handled by failing interrupted meetings on startup and offering reprocess. |
 | Backend keeps its own copy of the turns | It can show the transcript and resolve citations without a call to KAS per page view, and it stays the single source the frontend reads from. |
 | Short JWT access token + rotating refresh cookie | The access token is never stored where a script-injection attack survives a reload; the refresh token is unreadable from JavaScript; logout and theft are handled by revoking the session row. |

@@ -156,12 +156,14 @@ Example response:
     {
       "person": "Ben",
       "task": "Connect the dashboard to the API",
-      "deadline": "Thursday"
+      "deadline": "Thursday",
+      "citations": [{"turn_start": 1, "turn_end": 1}]
     }
   ],
   "decisions": [
     {
-      "decision": "The team agreed to launch the first prototype on Friday."
+      "decision": "The team agreed to launch the first prototype on Friday.",
+      "citations": [{"turn_start": 4, "turn_end": 5}]
     }
   ],
   "topics": ["Backend API", "Dashboard integration", "Prototype launch"]

@@ -123,7 +123,7 @@ class KnowledgeAssistantClient(_ServiceClient):
             json={"meeting_id": str(meeting_id), "question": question, "history": history},
         )
         if response.status_code == 404:
-            # either the route does not exist yet or the meeting was never indexed
+            # the meeting was never indexed, or its index has been deleted
             raise UpstreamError(self.name, f"cannot answer questions ({_detail(response)})")
         body = self._json(response)
         if not isinstance(body.get("answer"), str) or not body["answer"].strip():

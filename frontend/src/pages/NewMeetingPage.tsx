@@ -151,7 +151,7 @@ export function NewMeetingPage() {
             <span><ShieldCheck size={21} /></span>
             <div>
               <h2>{isMockMode ? 'Your transcript stays in the mock layer' : 'Upload through the secure backend'}</h2>
-              <p>{isMockMode ? 'This mode does not send files to backend services.' : 'The browser sends the transcript only to the application backend, never directly to AI or KAS services.'}</p>
+              <p>{isMockMode ? 'This mode does not send files to backend services.' : 'The browser sends the transcript only to the application backend, never directly to the AI services.'}</p>
             </div>
           </section>
           <section className="info-card">

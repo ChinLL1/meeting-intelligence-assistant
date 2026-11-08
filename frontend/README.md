@@ -48,9 +48,6 @@ and a 200-character meeting-title limit. The backend must allow the same types
 (`BACKEND_ALLOWED_EXTENSIONS=.vtt,.docx,.txt`); otherwise it answers 415 and the page shows
 its message.
 
-Full-stack end-to-end testing is still required after the backend, AI Processing, and KAS
-changes are merged and the complete stack is running.
-
 ## Commands
 
 ```bash

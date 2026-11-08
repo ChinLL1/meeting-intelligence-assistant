@@ -28,8 +28,8 @@ export function ActionItemsPanel({
               <div className="action-item__content">
                 <h3>{item.task}</h3>
                 <div className="action-item__meta">
-                  <span><UserRound size={14} /> {item.person ?? 'Unassigned'}</span>
-                  <span><CalendarClock size={14} /> {item.deadline ?? 'No deadline'}</span>
+                  <span><UserRound size={14} /> {item.person || 'Unassigned'}</span>
+                  <span><CalendarClock size={14} /> {item.deadline || 'No deadline'}</span>
                 </div>
                 {onSourceSelect ? (item.sources?.length ? item.sources : sourceMappings?.[index] ? [sourceMappings[index]] : []).map((source) => (
                   <button

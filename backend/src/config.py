@@ -54,7 +54,7 @@ class Settings:
 
     ai_service_url: str = field(default_factory=lambda: os.environ.get(
         "AI_SERVICE_URL", "http://127.0.0.1:8001"))
-    # one /processing/process call makes four LLM requests, so it can take a while
+    # one /processing/process call reads the whole transcript in one LLM request, which can take a while
     ai_service_timeout: float = field(default_factory=lambda: float(os.environ.get(
         "AI_SERVICE_TIMEOUT_SECONDS", "180")))
     kas_url: str = field(default_factory=lambda: os.environ.get(

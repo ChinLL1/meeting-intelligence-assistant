@@ -103,8 +103,8 @@ alembic upgrade head
   `credentials: "include"` when a request returns 401. After uploading, poll
   `GET /api/meetings/{id}` until `status` is `ready` or `failed`.
 - **AI Processing** – the backend calls `POST /processing/process` with the integer
-  meeting id and a `Speaker: text` transcript.
+  meeting id and a `Speaker: text` transcript with exactly one line per turn, because
+  action items and decisions cite turns by line number.
 - **KAS** – the backend calls `POST /index`, `DELETE /meetings/{id}` and `GET /health`
-  as they exist today, and expects a `POST /ask` endpoint for chat that is not built
-  yet. The proposed shape is in
+  and `POST /ask`. The shapes are in
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#10-service-contracts).

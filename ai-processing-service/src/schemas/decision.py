@@ -35,11 +35,6 @@ class DecisionItem(CitedItem):
         ...,
         description="Decision explicitly stated or agreed upon during the meeting."
     )
-    # evidence: List[str] = Field(
-    #     ...,
-    #     min_length=1,
-    #     description="One or two verbatim transcript lines that support the decision.",
-    # )
 
 class DecisionResponse(BaseModel):
     """Decisions extracted from the meeting transcript."""

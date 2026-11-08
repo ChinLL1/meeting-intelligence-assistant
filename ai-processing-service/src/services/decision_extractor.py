@@ -38,8 +38,8 @@ def _parse_decisions(response: str) -> list[DecisionItem]:
         # The endpoint contract requires a list, even when it is empty.
         raise ValueError("The language model response must contain a decisions list.")
 
-    # Pydantic verifies every decision has the required fields and types,
-    # including non-empty evidence, before it is returned to the frontend.
+    # Pydantic verifies every decision has the required fields and types
+    # before it is returned to the frontend.
     return [DecisionItem.model_validate(item) for item in raw_decisions]
 
 
