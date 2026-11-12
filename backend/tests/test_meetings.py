@@ -163,7 +163,19 @@ def test_download_returns_the_original_file(client, auth, meeting_id):
     response = client.get(f"/api/meetings/{meeting_id}/file", headers=auth)
     assert response.status_code == 200
     assert response.content == VTT
-    assert response.headers["content-disposition"] == 'attachment; filename="sync.vtt"'
+    assert response.headers["content-disposition"] == (
+        "attachment; filename=\"sync.vtt\"; filename*=UTF-8''sync.vtt")
+
+
+def test_download_keeps_a_filename_that_headers_cannot_hold(client, auth):
+    # an en dash and Chinese characters are not Latin-1, which HTTP headers are limited to
+    name = "Weekly sync – 会议.vtt"
+    meeting_id = upload(client, auth, filename=name).json()["id"]
+    response = client.get(f"/api/meetings/{meeting_id}/file", headers=auth)
+    assert response.status_code == 200
+    assert response.headers["content-disposition"] == (
+        "attachment; filename=\"Weekly sync _ __.vtt\"; "
+        "filename*=UTF-8''Weekly%20sync%20%E2%80%93%20%E4%BC%9A%E8%AE%AE.vtt")
 
 
 def test_delete_removes_rows_file_and_index(client, auth, meeting_id, kas):

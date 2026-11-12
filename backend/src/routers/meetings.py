@@ -13,6 +13,7 @@ import io
 import uuid
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Response, UploadFile
@@ -173,10 +174,21 @@ def download_file(meeting: OwnedMeeting, storage: Storage):
         data = storage.read(meeting.storage_key)
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Stored file is missing") from None
-    # the filename is user-supplied: quote it so it cannot break out of the header
-    safe_name = meeting.filename.replace("\\", "_").replace('"', "_")
     return Response(
         content=data,
         media_type=MEDIA_TYPES.get(Path(meeting.filename).suffix.lower(), "application/octet-stream"),
-        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+        headers={"Content-Disposition": _content_disposition(meeting.filename)},
     )
+
+
+def _content_disposition(filename: str) -> str:
+    """Name the download after the upload, whatever characters that name contains.
+
+    Headers can only hold Latin-1, so a name like "Sync – 12 Nov.docx" (en dash) or one
+    in Chinese cannot go in as it is. Following RFC 6266, filename= gets a plain ASCII
+    copy for old clients, and filename*= the exact name, percent-encoded as UTF-8, which
+    every current browser uses instead.
+    """
+    # the name is user-supplied: anything that could end the quoted string becomes "_"
+    ascii_name = "".join(c if " " <= c <= "~" and c not in '"\\' else "_" for c in filename)
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename, safe='')}"
