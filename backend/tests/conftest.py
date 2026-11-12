@@ -60,7 +60,8 @@ class FakeKas:
 
     def index(self, meeting_id, filename, data):
         self._maybe_fail()
-        if not data.startswith(b"WEBVTT"):
+        # like the real parser, a .vtt must start with its header; .txt and .docx have none
+        if filename.endswith(".vtt") and not data.startswith(b"WEBVTT"):
             raise TranscriptRejected("no speech found in transcript")
         self.indexed[meeting_id] = data
         return {"meeting_id": str(meeting_id), "format": "vtt", "speakers_detected": True,
