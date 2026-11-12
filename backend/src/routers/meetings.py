@@ -9,7 +9,9 @@ POST   /api/meetings/{id}/reprocess  run the processing workflow again
 GET    /api/meetings/{id}/file       download the original upload
 """
 
+import io
 import uuid
+import zipfile
 from pathlib import Path
 from typing import Annotated
 
@@ -31,6 +33,35 @@ Storage = Annotated[LocalStorage, Depends(get_storage)]
 Kas = Annotated[KnowledgeAssistantClient, Depends(get_kas_client)]
 Ai = Annotated[AIProcessingClient, Depends(get_ai_client)]
 SessionFactory = Annotated[sessionmaker, Depends(get_session_factory)]
+
+# what the browser is told a downloaded file is, so it opens or saves it correctly
+MEDIA_TYPES = {
+    ".vtt": "text/vtt",
+    ".txt": "text/plain",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+
+
+def _check_contents(extension: str, data: bytes) -> None:
+    """Reject a file the Knowledge Assistant Service could never read.
+
+    These are the same first checks its parsers make (parsing/transcript.py, docx.py),
+    done here so the user gets the error at once instead of as a failed meeting later.
+    The full parse still happens in the Knowledge Assistant Service.
+    """
+    if extension == ".docx":
+        # a .docx is a zip archive with the document text in word/document.xml
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                archive.getinfo("word/document.xml")
+        except (zipfile.BadZipFile, KeyError):
+            raise HTTPException(status_code=422, detail="File is not a valid .docx document") from None
+    else:
+        # every other allowed type is a text format; utf-8-sig also accepts a byte order mark
+        try:
+            data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise HTTPException(status_code=422, detail="File is not UTF-8 text") from None
 
 
 @router.get("", response_model=list[MeetingListItem])
@@ -77,6 +108,7 @@ def create_meeting(
             detail=f"File is larger than {settings.max_upload_bytes // (1024 * 1024)} MB")
     if not data.strip():
         raise HTTPException(status_code=422, detail="File is empty")
+    _check_contents(extension, data)
 
     # the key is generated here; the uploaded name never becomes part of a path
     storage_key = f"{user.id}/{uuid.uuid4().hex}{extension}"
@@ -145,6 +177,6 @@ def download_file(meeting: OwnedMeeting, storage: Storage):
     safe_name = meeting.filename.replace("\\", "_").replace('"', "_")
     return Response(
         content=data,
-        media_type="application/octet-stream",
+        media_type=MEDIA_TYPES.get(Path(meeting.filename).suffix.lower(), "application/octet-stream"),
         headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
     )

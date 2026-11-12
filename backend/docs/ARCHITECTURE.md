@@ -379,11 +379,11 @@ except the multipart upload. Errors are `{"detail": "<message>"}`.
 | POST | `/api/auth/logout` | cookie | End session | 204 | |
 | GET | `/api/auth/me` | Bearer | Current user | 200 | 401 |
 | GET | `/api/meetings` | Bearer | My meetings, newest first | 200 | 401 |
-| POST | `/api/meetings` | Bearer | Upload (`title`, `file`) and start processing | 202 | 413 too big, 415 wrong type, 422 |
+| POST | `/api/meetings` | Bearer | Upload (`title`, `file`) and start processing | 202 | 413 too big, 415 wrong type, 422 blank title, empty file, not UTF-8 text or not a real .docx |
 | GET | `/api/meetings/{id}` | Bearer | Meeting with insights and transcript | 200 | 404 |
 | POST | `/api/meetings/{id}/reprocess` | Bearer | Run the workflow again | 202 | 404, 409 |
 | DELETE | `/api/meetings/{id}` | Bearer | Delete everywhere | 204 | 404, 409, 502 |
-| GET | `/api/meetings/{id}/file` | Bearer | Download original upload | 200 | 404 |
+| GET | `/api/meetings/{id}/file` | Bearer | Download original upload, with its own content type | 200 | 404 |
 | GET | `/api/meetings/{id}/chat` | Bearer | Conversation history | 200 | 404 |
 | POST | `/api/meetings/{id}/chat` | Bearer | Ask a question (`message`) | 200 | 404, 409 not ready, 502 |
 

@@ -1,7 +1,10 @@
 """Upload, the processing workflow, ownership, reprocessing and deletion."""
 
+import io
+import zipfile
 from pathlib import Path
 
+import pytest
 from sqlalchemy import func, select, update
 
 from src import models
@@ -239,3 +242,58 @@ def test_transcript_text_keeps_a_turn_with_a_line_break_on_one_line():
     turns = [models.TranscriptTurn(turn_index=0, speaker="Ann", content="one\ntwo"),
              models.TranscriptTurn(turn_index=1, speaker="Unknown", content="three")]
     assert transcript_text(turns) == "Ann: one two\nthree"
+
+
+def docx(*paragraphs: str, document: bool = True) -> bytes:
+    """A minimal .docx: a zip with one <w:p> per paragraph in word/document.xml."""
+    body = "".join(f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>" for text in paragraphs)
+    xml = ('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+           f"<w:body>{body}</w:body></w:document>")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("word/document.xml" if document else "word/other.xml", xml)
+    return buffer.getvalue()
+
+
+TXT = b"Alice: We need to decide on the sensor supplier.\nBob: Then we go with the second firm.\n"
+
+
+@pytest.mark.parametrize("filename, data", [
+    ("notes.txt", TXT),
+    ("notes.txt", b"\xef\xbb\xbf" + TXT),  # UTF-8 with a byte order mark, as Notepad saves it
+    ("teams.docx", docx("Alice: We need to decide.", "Bob: The second firm.")),
+])
+def test_txt_and_docx_uploads_are_processed(client, auth, kas, filename, data):
+    response = upload(client, auth, data=data, filename=filename)
+    assert response.status_code == 202, response.text
+    meeting_id = response.json()["id"]
+    assert client.get(f"/api/meetings/{meeting_id}", headers=auth).json()["status"] == "ready"
+    assert kas.indexed[int(meeting_id)] == data
+
+
+@pytest.mark.parametrize("filename, data, detail", [
+    ("teams.docx", b"this is not a zip archive", "File is not a valid .docx document"),
+    ("teams.docx", docx("hello", document=False), "File is not a valid .docx document"),
+    ("notes.txt", "Alice: hello".encode("utf-16"), "File is not UTF-8 text"),
+    ("sync.vtt", "WEBVTT\n\nCafé".encode("latin-1"), "File is not UTF-8 text"),
+])
+def test_unreadable_files_are_rejected_at_upload(client, auth, filename, data, detail):
+    response = upload(client, auth, data=data, filename=filename)
+    assert response.status_code == 422
+    assert response.json()["detail"] == detail
+    assert count(models.Meeting) == 0
+    assert stored_files() == []
+
+
+@pytest.mark.parametrize("filename, data, media_type", [
+    ("sync.vtt", VTT, "text/vtt; charset=utf-8"),
+    ("notes.txt", TXT, "text/plain; charset=utf-8"),
+    ("teams.docx", docx("Alice: hi"),
+     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+])
+def test_download_is_served_as_its_own_file_type(client, auth, filename, data, media_type):
+    meeting_id = upload(client, auth, data=data, filename=filename).json()["id"]
+    response = client.get(f"/api/meetings/{meeting_id}/file", headers=auth)
+    assert response.status_code == 200
+    assert response.headers["content-type"] == media_type
+    assert response.content == data
